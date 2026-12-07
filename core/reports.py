@@ -113,3 +113,32 @@ def bake_list(company, date):
         "orders": sorted(orders.items(), key=lambda kv: kv[0].customer.name),
         "total_cost": sum((r["cost"] for r in rows if r["cost"] is not None), Decimal(0)),
     }
+
+
+def company_dashboard(company):
+    """Számok a kezdőlap kártyáihoz."""
+    import datetime
+
+    from django.db.models import Sum as _Sum
+
+    from .models import Customer, Ingredient, Order, OrderLine, Product, Recipe
+
+    today = datetime.date.today()
+    next_day = (Order.objects.filter(company=company, date__gte=today).order_by("date")
+                .values_list("date", flat=True).first())
+    next_info = None
+    if next_day:
+        qty = OrderLine.objects.filter(order__company=company, order__date=next_day).aggregate(s=_Sum("quantity"))["s"] or 0
+        next_info = {"date": next_day, "orders": Order.objects.filter(company=company, date=next_day).count(), "pieces": qty}
+    plan = monthly_plan(company)
+    return {
+        "company": company,
+        "products": Product.objects.filter(company=company, active=True).count(),
+        "recipes": Recipe.objects.filter(company=company).count(),
+        "ingredients": Ingredient.objects.filter(company=company).count(),
+        "customers": Customer.objects.filter(company=company, active=True).count(),
+        "next": next_info,
+        "plan_revenue": plan["revenue"],
+        "plan_result": plan["result"]["avg"],
+        "has_plan": bool(plan["channels"]),
+    }

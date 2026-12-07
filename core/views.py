@@ -1,5 +1,7 @@
 import datetime
 
+from django.contrib.staticfiles import finders
+
 from django.contrib.auth.decorators import login_required
 from django.http import Http404
 from django.shortcuts import get_object_or_404, render
@@ -15,7 +17,11 @@ def home(request):
     companies = Company.objects.filter(pk=own.pk) if own else Company.objects.all()
     order_days = Order.objects.filter(company__in=companies, date__gte=datetime.date.today() - datetime.timedelta(days=14))
     order_days = order_days.values_list("company__short_name", "date").distinct().order_by("-date")
-    return render(request, "core/home.html", {"companies": companies, "months": months, "order_days": order_days})
+    themes = {"Sebaj": "sebaj", "Pizza-Lab": "pizzalab"}
+    cards = [dict(reports.company_dashboard(c), theme=themes.get(c.short_name, "plain")) for c in companies]
+    return render(request, "core/home.html", {"cards": cards, "months": months, "order_days": order_days,
+                                              "today": datetime.date.today(),
+                                              "pizzalab_logo": finders.find("core/img/pizzalab.png") is not None})
 
 
 @login_required

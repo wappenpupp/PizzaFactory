@@ -1,9 +1,106 @@
-{% extends "core/base.html" %}{% block content %}
-<h1>Áttekintés</h1>
-<h2>Havi terv cégenként</h2>
-<ul>{% for c in companies %}<li><a href="{% url 'company_plan' c.short_name %}">{{ c.name }}</a></li>{% empty %}<li>Még nincs cég – futtasd: <code>python manage.py seed_base</code></li>{% endfor %}</ul>
-<h2>Sütési lista (rendelések alapján)</h2>
-<ul>{% for c, d in order_days %}<li><a href="{% url 'bake_list' c d|date:'Y-m-d' %}">{{ c }} – {{ d|date:"Y. F j., l" }}</a></li>{% empty %}<li class="muted">Nincs rendelés az elmúlt két hétben vagy előre (Adatok szerkesztése → Rendelések).</li>{% endfor %}</ul>
-<h2>Közös költség elszámolás</h2>
-<ul>{% for m in months %}<li><a href="{% url 'settlement' m.year m.month %}">{{ m|date:"Y. F" }}</a></li>{% empty %}<li class="muted">Még nincs rögzített közös költség (Admin → Közös költségek).</li>{% endfor %}</ul>
+{% extends "core/base.html" %}{% load static humanize %}
+{% block title %}PizzaFactory – áttekintés{% endblock %}
+{% block head %}
+<style>
+.hero{position:relative;overflow:hidden;border-radius:22px;padding:2.2rem 2.4rem;margin:-.5rem 0 1.8rem;
+  background:linear-gradient(120deg,#7a2e1f 0%,#b5482c 45%,#6b6a1f 100%);background-size:200% 200%;
+  animation:drift 14s ease-in-out infinite;color:#fff;box-shadow:0 18px 40px -18px rgba(90,30,10,.55)}
+.hero h1{margin:0 0 .3rem;font-size:2.1rem;letter-spacing:-.02em}
+.hero p{margin:0;opacity:.85}
+.hero .blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.18;background:#fff;animation:float 9s ease-in-out infinite}
+.hero .b1{width:220px;height:220px;right:-60px;top:-80px}.hero .b2{width:120px;height:120px;right:180px;bottom:-60px;animation-delay:-4s}
+@keyframes drift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(14px)}}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.4rem}
+.card{border-radius:20px;padding:1.6rem;position:relative;overflow:hidden;opacity:0;transform:translateY(18px);
+  animation:rise .7s cubic-bezier(.2,.8,.2,1) forwards;transition:transform .25s,box-shadow .25s}
+.card:nth-child(2){animation-delay:.12s}
+.card:hover{transform:translateY(-4px);box-shadow:0 22px 40px -22px rgba(0,0,0,.45)}
+@keyframes rise{to{opacity:1;transform:none}}
+.card.sebaj{background:#f7efe2;color:#4a4512;border:1px solid #e6d9bf}
+.card.pizzalab{background:#fff4ef;color:#5b1f12;border:1px solid #f2d0c2}
+.card.plain{background:#fff;border:1px solid #e4e4e4}
+.card .logo{height:120px;display:flex;align-items:center;justify-content:center;margin-bottom:.6rem}
+.card .logo img{max-height:120px;max-width:70%;transition:transform .6s}
+.card:hover .logo img{transform:rotate(-6deg) scale(1.04)}
+.wordmark{font:800 2.6rem/1 Georgia,serif;letter-spacing:-.03em;color:#b5482c}
+.wordmark span{display:block;font:600 .8rem/1.6 system-ui;letter-spacing:.35em;color:#7a2e1f;text-align:center}
+.next{border-radius:14px;padding:.9rem 1rem;margin:.6rem 0 1rem;display:flex;justify-content:space-between;align-items:center;gap:1rem}
+.sebaj .next{background:#6b6a1f;color:#fbf6ea}.pizzalab .next{background:#b5482c;color:#fff}.plain .next{background:#333;color:#fff}
+.next a{color:inherit;font-weight:600;white-space:nowrap}
+.next .big{font-size:1.6rem;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;margin-bottom:1rem}
+.stat{background:rgba(255,255,255,.65);border-radius:12px;padding:.6rem .4rem;text-align:center}
+.stat b{display:block;font-size:1.35rem;font-variant-numeric:tabular-nums}
+.stat small{opacity:.7;font-size:.75rem}
+.links{display:flex;flex-wrap:wrap;gap:.45rem}
+.links a{padding:.42rem .8rem;border-radius:999px;text-decoration:none;font-size:.9rem;border:1px solid currentColor;color:inherit;transition:background .2s,color .2s}
+.sebaj .links a:hover{background:#6b6a1f;color:#fff}.pizzalab .links a:hover{background:#b5482c;color:#fff}
+.plan{font-size:.9rem;margin:.2rem 0 .9rem;opacity:.85}
+.lower{display:grid;grid-template-columns:1fr 1fr;gap:1.4rem;margin-top:1.8rem}
+.panel{background:#fff;border:1px solid #eee;border-radius:16px;padding:1rem 1.3rem}
+.panel h2{font-size:1.05rem;margin:.2rem 0 .6rem}
+.panel ul{margin:0;padding-left:1.1rem}
+@media(max-width:700px){.lower{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.hero{padding:1.6rem}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;opacity:1!important;transform:none!important}}
+</style>
+{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="blob b1"></div><div class="blob b2"></div>
+  <h1>Jó napot{% if user.first_name %}, {{ user.first_name }}{% endif %}!</h1>
+  <p>{{ today|date:"Y. F j., l" }} · PizzaFactory, Baj – közös üzem</p>
+</section>
+
+<div class="cards">
+{% for c in cards %}
+  <article class="card {{ c.theme }}">
+    <div class="logo">
+      {% if c.theme == "sebaj" %}<img src="{% static 'core/img/sebaj.png' %}" alt="Sebaj pékség">
+      {% elif c.theme == "pizzalab" %}{% if pizzalab_logo %}<img src="{% static 'core/img/pizzalab.png' %}" alt="Pizza Lab">{% else %}<div class="wordmark">Pizza Lab<span>KÖZPONTI KONYHA</span></div>{% endif %}
+      {% else %}<div class="wordmark">{{ c.company.name }}</div>{% endif %}
+    </div>
+    {% if c.next %}
+      <div class="next"><div><small>Következő átadás · {{ c.next.date|date:"F j., l" }}</small><div class="big"><span class="count" data-to="{{ c.next.pieces|floatformat:0 }}">{{ c.next.pieces|floatformat:0 }}</span> db · {{ c.next.orders }} rendelés</div></div>
+      <a href="{% url 'bake_list' c.company.short_name c.next.date|date:'Y-m-d' %}">Sütési lista →</a></div>
+    {% else %}
+      <div class="next"><div><small>Következő átadás</small><div class="big">nincs rendelés</div></div><a href="/admin/core/order/add/">+ Rendelés</a></div>
+    {% endif %}
+    <div class="stats">
+      <div class="stat"><b class="count" data-to="{{ c.products }}">{{ c.products }}</b><small>termék</small></div>
+      <div class="stat"><b class="count" data-to="{{ c.recipes }}">{{ c.recipes }}</b><small>receptúra</small></div>
+      <div class="stat"><b class="count" data-to="{{ c.ingredients }}">{{ c.ingredients }}</b><small>alapanyag</small></div>
+      <div class="stat"><b class="count" data-to="{{ c.customers }}">{{ c.customers }}</b><small>vevő</small></div>
+    </div>
+    {% if c.has_plan %}<p class="plan">Havi terv: {{ c.plan_revenue|floatformat:0|intcomma }} Ft bevétel · átlagos eredmény {{ c.plan_result|floatformat:0|intcomma }} Ft</p>{% endif %}
+    <nav class="links">
+      <a href="/admin/core/order/?company__id__exact={{ c.company.pk }}">Rendelések</a>
+      <a href="/admin/core/recipe/?company__id__exact={{ c.company.pk }}">Receptúrák</a>
+      <a href="/admin/core/ingredient/?company__id__exact={{ c.company.pk }}">Alapanyagok</a>
+      <a href="/admin/core/product/?company__id__exact={{ c.company.pk }}">Termékek</a>
+      <a href="{% url 'company_plan' c.company.short_name %}">Havi terv</a>
+    </nav>
+  </article>
+{% empty %}
+  <p>Még nincs cég – futtasd: <code>python manage.py seed_base</code></p>
+{% endfor %}
+</div>
+
+<div class="lower">
+  <div class="panel"><h2>Sütési listák</h2>
+    <ul>{% for c, d in order_days %}<li><a href="{% url 'bake_list' c d|date:'Y-m-d' %}">{{ c }} – {{ d|date:"F j., l" }}</a></li>{% empty %}<li class="muted">Nincs rendelés az elmúlt két hétben vagy előre.</li>{% endfor %}</ul>
+  </div>
+  <div class="panel"><h2>Közös költség elszámolás</h2>
+    <ul>{% for m in months %}<li><a href="{% url 'settlement' m.year m.month %}">{{ m|date:"Y. F" }}</a></li>{% empty %}<li class="muted">Még nincs rögzített közös költség.</li>{% endfor %}</ul>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.count').forEach(function(el){
+  var to=parseInt(el.dataset.to,10); if(!to||window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var t0=null; el.textContent='0';
+  function step(t){ if(!t0) t0=t; var p=Math.min((t-t0)/900,1); el.textContent=Math.round(to*(1-Math.pow(1-p,3))).toLocaleString('hu-HU'); if(p<1) requestAnimationFrame(step); }
+  requestAnimationFrame(step);
+});
+</script>
 {% endblock %}
