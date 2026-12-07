@@ -322,3 +322,26 @@ class ProductionBatch(models.Model):
 
     def __str__(self):
         return f"{self.date} {self.product}: {self.quantity} db"
+
+
+class UserProfile(models.Model):
+    """Melyik céghez tartozik a felhasználó. Üres cég = mindkét céget látja (vezető)."""
+
+    user = models.OneToOneField("auth.User", on_delete=models.CASCADE, related_name="profile", verbose_name="felhasználó")
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, null=True, blank=True, verbose_name="cég",
+                                help_text="üres = mindkét cég adatait látja")
+
+    class Meta:
+        verbose_name = "felhasználó cége"
+        verbose_name_plural = "felhasználók cégei"
+
+    def __str__(self):
+        return f"{self.user} – {self.company or 'mindkét cég'}"
+
+
+def user_company(user):
+    """A felhasználó cége, vagy None, ha mindkét céget láthatja."""
+    if user.is_superuser:
+        return None
+    profile = getattr(user, "profile", None)
+    return profile.company if profile else None

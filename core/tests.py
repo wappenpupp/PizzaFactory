@@ -42,3 +42,33 @@ class ReportTests(TestCase):
         SharedCost.objects.create(month=datetime.date(2027, 1, 1), name="Víz", amount=30000)
         for url in ["/", "/terv/Sebaj/", "/elszamolas/2027/1/", "/admin/core/product/"]:
             self.assertEqual(self.client.get(url).status_code, 200, url)
+
+
+class AccessTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Group
+
+        from .models import UserProfile
+        call_command("seed_base", verbosity=0)
+        call_command("setup_access", verbosity=0)
+        self.sebaj = Company.objects.get(short_name="Sebaj")
+        self.pl = Company.objects.get(short_name="Pizza-Lab")
+        Product.objects.create(company=self.sebaj, name="Kenyér")
+        Product.objects.create(company=self.pl, name="Pizza gombóc")
+        self.user = User.objects.create_user("gergo", password="pw", is_staff=True)
+        self.user.groups.add(Group.objects.get(name="Munkatárs"))
+        UserProfile.objects.create(user=self.user, company=self.sebaj)
+        self.client.login(username="gergo", password="pw")
+
+    def test_sees_only_own_products(self):
+        html = self.client.get("/admin/core/product/").content.decode()
+        self.assertIn("Kenyér", html)
+        self.assertNotIn("Pizza gombóc", html)
+
+    def test_cannot_open_other_company_plan(self):
+        self.assertEqual(self.client.get("/terv/Sebaj/").status_code, 200)
+        self.assertEqual(self.client.get("/terv/Pizza-Lab/").status_code, 404)
+
+    def test_shared_rooms_read_only(self):
+        self.assertEqual(self.client.get("/admin/core/room/").status_code, 200)
+        self.assertEqual(self.client.get("/admin/core/room/add/").status_code, 403)
