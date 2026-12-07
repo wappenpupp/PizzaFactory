@@ -1,0 +1,21 @@
+{% extends "core/base.html" %}{% load humanize %}{% block title %}Sütési lista {{ day }}{% endblock %}{% block content %}
+<h1>{{ company.name }} – sütési lista, {{ day|date:"Y. F j., l" }}</h1>
+<p class="muted">A rendelésekből összesítve. Anyagköltség és tésztamennyiség a termékhez rendelt receptúra alapján.</p>
+<table><thead><tr><th>Termék</th><th class="n">db</th><th>Receptúra</th><th class="n">tészta (kg)</th><th class="n">anyagköltség</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.product.name }}</td><td class="n">{{ r.qty|floatformat:"-1" }}</td>
+<td>{% if r.recipe %}<a href="/admin/core/recipe/{{ r.recipe.pk }}/change/">{{ r.recipe.name }}</a>{% else %}<span class="neg">nincs hozzárendelve</span>{% endif %}</td>
+<td class="n">{{ r.dough_kg|floatformat:2 }}</td><td class="n">{% if r.cost is not None %}{{ r.cost|floatformat:0|intcomma }} Ft{% endif %}</td></tr>{% endfor %}
+</tbody><tfoot><tr><td colspan="4">Anyagköltség összesen (ahol van receptúra)</td><td class="n">{{ total_cost|floatformat:0|intcomma }} Ft</td></tr></tfoot></table>
+{% if missing %}<p class="muted">Receptúra nélküli termékek: {{ missing|join:", " }}. A receptúra adatlapján a „termék” mezőben lehet összekötni.</p>{% endif %}
+
+<h2>Alapanyag-szükséglet</h2>
+<table><thead><tr><th>Összetevő</th><th class="n">kg</th></tr></thead><tbody>
+{% for n, kg in needs %}<tr><td>{{ n }}</td><td class="n">{{ kg|floatformat:2 }}</td></tr>{% endfor %}
+</tbody></table>
+
+<h2>Rendelések vevőnként</h2>
+<table><thead><tr><th>Vevő</th><th>Tételek</th><th>Átadva</th></tr></thead><tbody>
+{% for o, ls in orders %}<tr><td><a href="/admin/core/order/{{ o.pk }}/change/">{{ o.customer.name }}</a></td>
+<td>{% for l in ls %}{{ l.product.name }} {{ l.quantity|floatformat:"-1" }}{% if not forloop.last %}, {% endif %}{% endfor %}</td><td>{% if o.done %}✓{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

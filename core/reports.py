@@ -68,3 +68,48 @@ def shared_cost_split(month):
             totals[company] += parts[company]
         lines.append({"cost": cost, "parts": parts})
     return lines, dict(totals)
+
+
+def _need_key(item):
+    """Összetevő neve az összesítéshez: árlista neve, ha össze van kötve; különben
+    a sorban szereplő név ékezet- és zárójel-tisztítva (pl. "Víz (35)" -> "Víz")."""
+    import re
+    if item.ingredient_id:
+        return item.ingredient.name
+    name = re.sub(r"\(.*?\)", "", item.name).replace("à", "á").strip()
+    return name.capitalize()
+
+
+def bake_list(company, date):
+    """Napi sütési lista: termékenkénti darabszám a rendelésekből, és a receptúrák
+    alapján összesített alapanyag-szükséglet (gramm)."""
+    from .models import OrderLine, Recipe
+
+    lines = OrderLine.objects.filter(order__company=company, order__date=date).select_related("product", "order__customer")
+    products = defaultdict(Decimal)
+    for line in lines:
+        products[line.product] += line.quantity
+    recipes = {r.product_id: r for r in Recipe.objects.filter(company=company, product__in=list(products)).prefetch_related("lines__ingredient")}
+    needs = defaultdict(Decimal)
+    rows, missing = [], []
+    for product, qty in sorted(products.items(), key=lambda kv: kv[0].name):
+        recipe = recipes.get(product.pk)
+        cost = recipe.cost_per_piece * qty if recipe else None
+        if recipe:
+            for item in recipe.lines.all():
+                if item.grams:
+                    needs[_need_key(item)] += item.grams * qty
+        else:
+            missing.append(product)
+        rows.append({"product": product, "qty": qty, "recipe": recipe,
+                     "dough_kg": (recipe.weight_g * qty / 1000) if recipe and recipe.weight_g else None, "cost": cost})
+    orders = defaultdict(list)
+    for line in lines:
+        orders[line.order].append(line)
+    return {
+        "rows": rows,
+        "needs": sorted(((n, (g / 1000).quantize(Decimal("0.001"))) for n, g in needs.items()), key=lambda x: -x[1]),
+        "missing": missing,
+        "orders": sorted(orders.items(), key=lambda kv: kv[0].customer.name),
+        "total_cost": sum((r["cost"] for r in rows if r["cost"] is not None), Decimal(0)),
+    }

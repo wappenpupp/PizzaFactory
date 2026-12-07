@@ -40,7 +40,7 @@ python manage.py migrate -v0
 python manage.py collectstatic --noinput -v0
 python manage.py seed_base
 python manage.py setup_access
-XLSX="$(ls "$DATA"/*.xlsx 2>/dev/null | head -1 || true)"
+XLSX="$(ls "$DATA"/*terv*.xlsx 2>/dev/null | head -1 || true)"
 if [ -n "$XLSX" ]; then
   python manage.py import_sebaj_plan "$XLSX"
 else

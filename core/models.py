@@ -88,11 +88,9 @@ class Product(models.Model):
 
     @property
     def material_cost(self):
-        """Egy egységre jutó alapanyagköltség a receptúra alapján (Ft)."""
-        lines = self.recipe_lines.select_related("ingredient")
-        if not lines:
-            return None
-        return sum((line.cost for line in lines), Decimal("0"))
+        """Egy darabra jutó alapanyagköltség a hozzárendelt receptúra alapján (Ft)."""
+        recipe = self.recipes.first()
+        return recipe.cost_per_piece if recipe else None
 
 
 class ChannelPrice(models.Model):
@@ -117,38 +115,25 @@ class Ingredient(models.Model):
         L = "l", "liter"
         PCS = "db", "db"
 
-    name = models.CharField("név", max_length=150, unique=True)
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, null=True, blank=True, related_name="ingredients",
+                                verbose_name="cég", help_text="üres = közös")
+    category = models.CharField("csoport", max_length=60, blank=True)
+    name = models.CharField("név", max_length=150)
     unit = models.CharField("egység", max_length=5, choices=Unit.choices, default=Unit.KG)
     unit_price = models.DecimalField("nettó egységár (Ft)", max_digits=10, decimal_places=2, default=0)
     supplier = models.CharField("beszállító", max_length=150, blank=True)
+    package = models.CharField("kiszerelés", max_length=40, blank=True)
+    out_of_stock = models.BooleanField("hiány", default=False)
 
     class Meta:
         verbose_name = "alapanyag"
         verbose_name_plural = "alapanyagok"
-        ordering = ["name"]
+        ordering = ["company", "category", "name"]
+        unique_together = [("company", "name")]
 
     def __str__(self):
         return f"{self.name} ({self.unit})"
 
-
-class RecipeLine(models.Model):
-    """Receptúra sor: egy egység termékhez szükséges alapanyag mennyiség."""
-
-    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name="recipe_lines", verbose_name="termék")
-    ingredient = models.ForeignKey(Ingredient, on_delete=models.PROTECT, verbose_name="alapanyag")
-    quantity = models.DecimalField("mennyiség / termék", max_digits=10, decimal_places=4)
-
-    class Meta:
-        verbose_name = "receptúra sor"
-        verbose_name_plural = "receptúra"
-        unique_together = [("product", "ingredient")]
-
-    @property
-    def cost(self):
-        return (self.quantity or 0) * (self.ingredient.unit_price or 0)
-
-    def __str__(self):
-        return f"{self.ingredient.name}: {self.quantity} {self.ingredient.unit}"
 
 
 class SalesPlan(models.Model):
@@ -322,6 +307,113 @@ class ProductionBatch(models.Model):
 
     def __str__(self):
         return f"{self.date} {self.product}: {self.quantity} db"
+
+
+class Recipe(models.Model):
+    """Receptúra lap: sütőipari % és gramm / darab, soronként kg-árral."""
+
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="recipes", verbose_name="cég")
+    group = models.CharField("csoport", max_length=60, blank=True, help_text="pl. KENYÉR, KALÁCS, TÖLTELÉK")
+    name = models.CharField("név", max_length=150)
+    product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True, related_name="recipes",
+                                verbose_name="termék", help_text="melyik eladott termék receptje")
+    weight_g = models.DecimalField("tészta tömeg / db (g)", max_digits=9, decimal_places=2, null=True, blank=True)
+    notes = models.TextField("megjegyzés", blank=True)
+
+    class Meta:
+        verbose_name = "receptúra"
+        verbose_name_plural = "receptúrák"
+        ordering = ["company", "group", "name"]
+        unique_together = [("company", "group", "name")]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def cost_per_piece(self):
+        return sum((line.cost for line in self.lines.all()), Decimal("0")).quantize(Decimal("0.1"))
+
+
+class RecipeItem(models.Model):
+    recipe = models.ForeignKey(Recipe, on_delete=models.CASCADE, related_name="lines", verbose_name="receptúra")
+    position = models.PositiveSmallIntegerField("sorrend", default=0)
+    name = models.CharField("összetevő", max_length=150)
+    ingredient = models.ForeignKey(Ingredient, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="alapanyag (árlista)")
+    percent = models.DecimalField("%", max_digits=7, decimal_places=4, null=True, blank=True)
+    grams = models.DecimalField("gramm / db", max_digits=9, decimal_places=3, null=True, blank=True)
+    price_per_kg = models.DecimalField("ár / kg (Ft)", max_digits=10, decimal_places=2, null=True, blank=True,
+                                       help_text="üresen az alapanyag árlistából számol")
+
+    class Meta:
+        verbose_name = "receptúra sor"
+        verbose_name_plural = "receptúra sorok"
+        ordering = ["recipe", "position"]
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def unit_price(self):
+        if self.price_per_kg is not None:
+            return self.price_per_kg
+        if self.ingredient_id:
+            return self.ingredient.unit_price
+        return None
+
+    @property
+    def cost(self):
+        price = self.unit_price
+        if price is None or self.grams is None:
+            return Decimal("0")
+        return self.grams * price / 1000
+
+
+class Customer(models.Model):
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="customers", verbose_name="cég")
+    name = models.CharField("név", max_length=150)
+    phone = models.CharField("telefon", max_length=40, blank=True)
+    notes = models.CharField("megjegyzés", max_length=250, blank=True)
+    active = models.BooleanField("aktív", default=True)
+
+    class Meta:
+        verbose_name = "vevő"
+        verbose_name_plural = "vevők"
+        ordering = ["company", "name"]
+        unique_together = [("company", "name")]
+
+    def __str__(self):
+        return self.name
+
+
+class Order(models.Model):
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="orders", verbose_name="cég")
+    date = models.DateField("átvétel napja")
+    customer = models.ForeignKey(Customer, on_delete=models.PROTECT, related_name="orders", verbose_name="vevő")
+    done = models.BooleanField("átadva", default=False)
+    notes = models.CharField("megjegyzés", max_length=250, blank=True)
+
+    class Meta:
+        verbose_name = "rendelés"
+        verbose_name_plural = "rendelések"
+        ordering = ["-date", "customer__name"]
+        unique_together = [("date", "customer")]
+
+    def __str__(self):
+        return f"{self.date} {self.customer}"
+
+
+class OrderLine(models.Model):
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="lines", verbose_name="rendelés")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, verbose_name="termék")
+    quantity = models.DecimalField("db", max_digits=7, decimal_places=2)
+
+    class Meta:
+        verbose_name = "rendelés tétel"
+        verbose_name_plural = "rendelés tételek"
+        unique_together = [("order", "product")]
+
+    def __str__(self):
+        return f"{self.product}: {self.quantity}"
 
 
 class UserProfile(models.Model):

@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.db.models import Q
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 
@@ -19,12 +20,16 @@ class CompanyScoped(admin.ModelAdmin):
 
     company_path = "company"
     shared_readonly = False
+    include_shared = False  # a cég nélküli (közös) sorokat is mutatja
 
     def get_queryset(self, request):
         qs = super().get_queryset(request)
         company = user_company(request.user)
         if company and not self.shared_readonly:
-            qs = qs.filter(**{self.company_path: company})
+            cond = Q(**{self.company_path: company})
+            if self.include_shared:
+                cond |= Q(**{f"{self.company_path}__isnull": True})
+            qs = qs.filter(cond)
         return qs
 
     def _scoped(self, request):
@@ -51,15 +56,17 @@ class CompanyScoped(admin.ModelAdmin):
             model = db_field.related_model
             if model is m.Company:
                 kwargs["queryset"] = m.Company.objects.filter(pk=company.pk)
-            elif model in (m.Product, m.SalesChannel):
+            elif model in (m.Product, m.SalesChannel, m.Customer, m.Recipe):
                 kwargs["queryset"] = model.objects.filter(company=company)
+            elif model is m.Ingredient:
+                kwargs["queryset"] = model.objects.filter(Q(company=company) | Q(company__isnull=True))
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
 
 class ScopedInline(admin.TabularInline):
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         company = user_company(request.user)
-        if company and db_field.related_model in (m.Product, m.SalesChannel):
+        if company and db_field.related_model in (m.Product, m.SalesChannel, m.Customer):
             kwargs["queryset"] = db_field.related_model.objects.filter(company=company)
         return super().formfield_for_foreignkey(db_field, request, **kwargs)
 
@@ -106,12 +113,6 @@ class ChannelPriceInline(ScopedInline):
     extra = 0
 
 
-class RecipeLineInline(admin.TabularInline):
-    model = m.RecipeLine
-    extra = 1
-    autocomplete_fields = ["ingredient"]
-
-
 class SalesPlanInline(ScopedInline):
     model = m.SalesPlan
     extra = 0
@@ -123,7 +124,7 @@ class ProductAdmin(CompanyScoped):
     list_filter = ["company", "category", "active"]
     search_fields = ["name"]
     list_editable = ["net_price", "active"]
-    inlines = [ChannelPriceInline, RecipeLineInline, SalesPlanInline]
+    inlines = [ChannelPriceInline, SalesPlanInline]
 
     @admin.display(description="anyagköltség/db")
     def material_cost_display(self, obj):
@@ -132,10 +133,63 @@ class ProductAdmin(CompanyScoped):
 
 
 @admin.register(m.Ingredient)
-class IngredientAdmin(admin.ModelAdmin):
-    list_display = ["name", "unit", "unit_price", "supplier"]
-    list_editable = ["unit_price"]
+class IngredientAdmin(CompanyScoped):
+    include_shared = True
+    list_display = ["name", "category", "company", "unit_price", "unit", "supplier", "package", "out_of_stock"]
+    list_editable = ["unit_price", "out_of_stock"]
+    list_filter = ["company", "category", "supplier", "out_of_stock"]
     search_fields = ["name", "supplier"]
+
+
+class RecipeItemInline(admin.TabularInline):
+    model = m.RecipeItem
+    extra = 1
+    fields = ["position", "name", "ingredient", "percent", "grams", "price_per_kg", "cost_display"]
+    readonly_fields = ["cost_display"]
+    autocomplete_fields = ["ingredient"]
+
+    @admin.display(description="költség / db")
+    def cost_display(self, obj):
+        return f"{obj.cost:.1f} Ft" if obj.pk else "–"
+
+
+@admin.register(m.Recipe)
+class RecipeAdmin(CompanyScoped):
+    list_display = ["name", "group", "company", "product", "weight_g", "cost_display"]
+    list_filter = ["company", "group"]
+    search_fields = ["name"]
+    inlines = [RecipeItemInline]
+
+    @admin.display(description="anyagköltség / db")
+    def cost_display(self, obj):
+        return f"{obj.cost_per_piece:.0f} Ft"
+
+
+@admin.register(m.Customer)
+class CustomerAdmin(CompanyScoped):
+    list_display = ["name", "company", "phone", "notes", "active"]
+    list_filter = ["company", "active"]
+    search_fields = ["name", "phone"]
+
+
+class OrderLineInline(ScopedInline):
+    model = m.OrderLine
+    extra = 3
+
+
+@admin.register(m.Order)
+class OrderAdmin(CompanyScoped):
+    list_display = ["date", "customer", "company", "items", "done"]
+    list_filter = ["date", "company", "done"]
+    list_editable = ["done"]
+    date_hierarchy = "date"
+    search_fields = ["customer__name"]
+    autocomplete_fields = ["customer"]
+    inlines = [OrderLineInline]
+
+    @admin.display(description="tételek")
+    def items(self, obj):
+        return ", ".join(f"{l.product.name} {l.quantity:g}" for l in obj.lines.select_related("product"))
 
 
 @admin.register(m.SalesPlan)

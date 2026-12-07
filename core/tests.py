@@ -72,3 +72,33 @@ class AccessTests(TestCase):
     def test_shared_rooms_read_only(self):
         self.assertEqual(self.client.get("/admin/core/room/").status_code, 200)
         self.assertEqual(self.client.get("/admin/core/room/add/").status_code, 403)
+
+
+class ProductionTests(TestCase):
+    def setUp(self):
+        call_command("seed_base", verbosity=0)
+        self.sebaj = Company.objects.get(short_name="Sebaj")
+
+    def test_recipe_cost_and_bake_list(self):
+        from .models import Customer, Ingredient, Order, OrderLine, Recipe, RecipeItem
+        from .reports import bake_list
+        bread = Product.objects.create(company=self.sebaj, name="Paraszt kenyér")
+        flour = Ingredient.objects.create(company=self.sebaj, name="Mantler700", unit_price=400)
+        recipe = Recipe.objects.create(company=self.sebaj, name="Paraszt", product=bread, weight_g=1000)
+        RecipeItem.objects.create(recipe=recipe, name="M700", ingredient=flour, grams=500)  # árlistából: 200 Ft
+        RecipeItem.objects.create(recipe=recipe, name="Só", grams=10, price_per_kg=200)      # saját ár: 2 Ft
+        RecipeItem.objects.create(recipe=recipe, name="Víz", grams=400)                       # ár nélkül: 0
+        self.assertEqual(recipe.cost_per_piece, Decimal("202.0"))
+        self.assertEqual(bread.material_cost, Decimal("202.0"))
+        day = datetime.date(2026, 12, 12)
+        for name, qty in [("Anna", 2), ("Béla", Decimal("0.5"))]:
+            order = Order.objects.create(company=self.sebaj, date=day, customer=Customer.objects.create(company=self.sebaj, name=name))
+            OrderLine.objects.create(order=order, product=bread, quantity=qty)
+        result = bake_list(self.sebaj, day)
+        self.assertEqual(result["rows"][0]["qty"], Decimal("2.5"))
+        self.assertEqual(result["total_cost"], Decimal("505.00"))
+        self.assertEqual(dict(result["needs"])["Mantler700"], Decimal("1.250"))
+        User.objects.create_superuser("admin", "", "pw")
+        self.client.login(username="admin", password="pw")
+        self.assertEqual(self.client.get("/sutes/Sebaj/2026-12-12/").status_code, 200)
+        self.assertEqual(self.client.get("/admin/core/recipe/%d/change/" % recipe.pk).status_code, 200)
