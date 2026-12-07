@@ -1,0 +1,9 @@
+{% extends "core/base.html" %}{% load humanize %}{% block content %}
+<h1>Közös költség elszámolás – {{ month|date:"Y. F" }}</h1>
+<p class="muted">Felosztási kulcs: saját használatú m² aránya. Közös helyiségek: {{ shared_area }} m².
+{% for c, d in split.items %}{{ c }}: {{ d.own }} m² ({% widthratio d.share 1 100 %}%){% if not forloop.last %}, {% endif %}{% endfor %}</p>
+<table><thead><tr><th>Tétel</th><th>Kulcs</th><th class="n">Összesen</th>{% for c in split %}<th class="n">{{ c }}</th>{% endfor %}</tr></thead><tbody>
+{% for l in lines %}<tr><td>{{ l.cost.name }}</td><td>{{ l.cost.get_key_display }}</td><td class="n">{{ l.cost.amount|intcomma }}</td>
+{% for c, v in l.parts.items %}<td class="n">{{ v|intcomma }}</td>{% endfor %}</tr>{% endfor %}
+</tbody><tfoot><tr><td colspan="3">Fizetendő</td>{% for c, v in totals.items %}<td class="n">{{ v|intcomma }}</td>{% endfor %}</tr></tfoot></table>
+{% endblock %}

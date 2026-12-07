@@ -1,0 +1,22 @@
+{% extends "core/base.html" %}{% load humanize %}{% block title %}{{ company }} – havi terv{% endblock %}{% block content %}
+<h1>{{ company.name }} – tervezett havi eredmény</h1>
+<p class="muted">Bevétel = értékesítési terv (heti db) × csatorna ár × 4,33 hét. Minden összeg nettó Ft.</p>
+<table><thead><tr><th></th><th class="n">Min. költség</th><th class="n">Átlag költség</th><th class="n">Max. költség</th></tr></thead>
+<tbody>
+<tr><td>Tervezett bevétel / hó</td><td class="n">{{ revenue|floatformat:0|intcomma }}</td><td class="n">{{ revenue|floatformat:0|intcomma }}</td><td class="n">{{ revenue|floatformat:0|intcomma }}</td></tr>
+<tr><td>Költség / hó</td><td class="n">{{ costs.min|floatformat:0|intcomma }}</td><td class="n">{{ costs.avg|floatformat:0|intcomma }}</td><td class="n">{{ costs.max|floatformat:0|intcomma }}</td></tr>
+</tbody><tfoot><tr><td>Eredmény / hó</td>
+{% for v in result.values %}<td class="n {% if v < 0 %}neg{% else %}pos{% endif %}">{{ v|floatformat:0|intcomma }}</td>{% endfor %}</tr></tfoot></table>
+
+{% for ch in channels %}
+<h2>{{ ch.channel.name }} <span class="muted">– {{ ch.weekly|floatformat:0|intcomma }} Ft/hét, {{ ch.monthly|floatformat:0|intcomma }} Ft/hó</span></h2>
+<table><thead><tr><th>Termék</th><th class="n">db/hét</th><th class="n">bevétel/hét</th></tr></thead><tbody>
+{% for p, r in ch.rows %}<tr><td>{{ p }}</td><td class="n">{{ r.qty }}</td><td class="n">{{ r.revenue|floatformat:0|intcomma }}</td></tr>{% endfor %}
+</tbody></table>
+{% endfor %}
+
+<h2>Költség tételek</h2>
+<table><thead><tr><th>Tétel</th><th>Típus</th><th class="n">Min</th><th class="n">Átlag</th><th class="n">Max</th></tr></thead><tbody>
+{% for c in cost_items %}<tr><td>{{ c.name }}</td><td>{{ c.get_kind_display }}</td><td class="n">{{ c.monthly_min|intcomma }}</td><td class="n">{{ c.monthly_avg|intcomma }}</td><td class="n">{{ c.monthly_max|intcomma }}</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% extends "core/base.html" %}{% block content %}
+<h1>Áttekintés</h1>
+<h2>Havi terv cégenként</h2>
+<ul>{% for c in companies %}<li><a href="{% url 'company_plan' c.short_name %}">{{ c.name }}</a></li>{% empty %}<li>Még nincs cég – futtasd: <code>python manage.py seed_base</code></li>{% endfor %}</ul>
+<h2>Közös költség elszámolás</h2>
+<ul>{% for m in months %}<li><a href="{% url 'settlement' m.year m.month %}">{{ m|date:"Y. F" }}</a></li>{% empty %}<li class="muted">Még nincs rögzített közös költség (Admin → Közös költségek).</li>{% endfor %}</ul>
+{% endblock %}
