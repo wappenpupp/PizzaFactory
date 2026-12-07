@@ -4,9 +4,9 @@
 # Újrafuttatható: frissít, a meglévő adatokat nem törli.
 set -e
 PYVER="${PYVER:-3.13}"
-U="$(whoami)"
+U="$(whoami | tr "[:upper:]" "[:lower:]")"
 HOSTNAME="${U}.eu.pythonanywhere.com"
-APP="$HOME/PizzaFactory"
+APP="$HOME/PizzaFactory"  # HOME a valódi (nagybetűs) felhasználónévvel
 DATA="$HOME/pf-data"
 VENV="$HOME/.venvs/pf"
 ENVFILE="$HOME/.pf.env"
