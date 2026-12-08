@@ -383,6 +383,8 @@ class Customer(models.Model):
     company = models.ForeignKey(Company, on_delete=models.PROTECT, related_name="customers", verbose_name="cég")
     name = models.CharField("név", max_length=150)
     phone = models.CharField("telefon", max_length=40, blank=True)
+    channel = models.ForeignKey(SalesChannel, on_delete=models.SET_NULL, null=True, blank=True, related_name="customers",
+                                verbose_name="értékesítési csatorna", help_text="pl. Baji bolt, Tatai piac, Zsigmond Terasz")
     notes = models.CharField("megjegyzés", max_length=250, blank=True)
     active = models.BooleanField("aktív", default=True)
 

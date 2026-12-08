@@ -171,8 +171,9 @@ class RecipeAdmin(CompanyScoped):
 
 @admin.register(m.Customer)
 class CustomerAdmin(CompanyScoped):
-    list_display = ["name", "company", "phone", "notes", "active"]
-    list_filter = ["company", "active"]
+    list_display = ["name", "company", "channel", "phone", "notes", "active"]
+    list_editable = ["channel"]
+    list_filter = ["company", "channel", "active"]
     search_fields = ["name", "phone"]
 
 
