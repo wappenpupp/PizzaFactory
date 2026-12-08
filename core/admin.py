@@ -135,7 +135,7 @@ class ProductAdmin(CompanyScoped):
 @admin.register(m.Ingredient)
 class IngredientAdmin(CompanyScoped):
     include_shared = True
-    list_display = ["name", "category", "company", "unit_price", "unit", "supplier", "package", "out_of_stock"]
+    list_display = ["name", "category", "company", "unit_price", "unit", "allergens", "supplier", "package", "out_of_stock"]
     list_editable = ["unit_price", "out_of_stock"]
     list_filter = ["company", "category", "supplier", "out_of_stock"]
     search_fields = ["name", "supplier"]
@@ -155,7 +155,7 @@ class RecipeItemInline(admin.TabularInline):
 
 @admin.register(m.Recipe)
 class RecipeAdmin(CompanyScoped):
-    list_display = ["name", "group", "company", "product", "weight_g", "cost_display"]
+    list_display = ["name", "group", "company", "product", "weight_g", "cost_display", "allergen_display"]
     list_filter = ["company", "group"]
     search_fields = ["name"]
     inlines = [RecipeItemInline]
@@ -163,6 +163,10 @@ class RecipeAdmin(CompanyScoped):
     @admin.display(description="anyagköltség / db")
     def cost_display(self, obj):
         return f"{obj.cost_per_piece:.0f} Ft"
+
+    @admin.display(description="allergének")
+    def allergen_display(self, obj):
+        return obj.allergens
 
 
 @admin.register(m.Customer)

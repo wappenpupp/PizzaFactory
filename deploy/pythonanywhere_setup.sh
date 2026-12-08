@@ -49,6 +49,11 @@ else
   echo "   (Sebaj üzleti terv nincs feltöltve a $DATA mappába – kihagyva)"
 fi
 
+PLX="$(ls "$DATA"/PizzaLab_receptura*.xlsx 2>/dev/null | head -1 || true)"
+if [ -n "$PLX" ]; then
+  python manage.py import_pizzalab_recipes "$PLX" | head -1
+fi
+
 echo "== WSGI fájl"
 WSGI="/var/www/${U}_eu_pythonanywhere_com_wsgi.py"
 cat > "$WSGI" <<PY

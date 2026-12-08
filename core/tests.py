@@ -149,3 +149,42 @@ class LegalFolderTests(TestCase):
 
     def test_files_not_under_static(self):
         self.assertFalse(self.shared.file.url.startswith("/static/"))
+
+
+class PizzaLabImportTests(TestCase):
+    def test_import_costs_and_allergens(self):
+        import tempfile
+
+        import openpyxl
+
+        from .models import Recipe
+        call_command("seed_base", verbosity=0)
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "Receptúrák"
+        ws.append(["Pizza-Lab receptúra"])
+        ws.append(["megjegyzés"])
+        ws.append(["Kategória", "Termék", "Bruttó ár (Ft)", "Alapanyag", "Mennyiség", "Egység"])
+        for ing, q, u in [("pizzatészta adag", 1, "db"), ("fior di latte", 80, "g"), ("olívaolaj", 4, "cl")]:
+            ws.append(["Pizza", "MARGHERITA", 3150, ing, q, u] + [None] * 8 + [400, None, 350])
+        al = wb.create_sheet("Alapanyagok")
+        al.append(["Alapanyag", "Receptúra egység", "Beszerzési egység", "Ár", "x", "y", "Allergének", "Megj."])
+        al.append(["fior di latte", "g", "kg", 2200, 2.2, 1, "7", None])
+        al.append(["olívaolaj", "cl", "l", 3000, 30, 1, None, None])
+        al.append(["pizzatészta adag", "db", "db", 77, 77, 1, "1", None])
+        t = wb.create_sheet("Tészta")
+        t.append(["Pizza-Lab receptúra – pizzatészta"])
+        t.append(["Gombóc tömeg (g)", 260])
+        t.append(["Összetevő", "Sütő-%", "Mennyiség (g)", "Ár", "Költség"])
+        t.append(["Liszt", 1, 160, 450, 72])
+        t.append(["Víz", 0.625, 100, 0, 0])
+        with tempfile.NamedTemporaryFile(suffix=".xlsx") as f:
+            wb.save(f.name)
+            call_command("import_pizzalab_recipes", f.name, verbosity=0, stdout=open("/dev/null", "w"))
+            call_command("import_pizzalab_recipes", f.name, verbosity=0, stdout=open("/dev/null", "w"))
+        recipe = Recipe.objects.get(name="Margherita")
+        # tészta 72 Ft + fior di latte 176 Ft + olaj 120 Ft
+        self.assertEqual(recipe.cost_per_piece, Decimal("368.0"))
+        self.assertEqual(recipe.allergens, "1, 7")
+        self.assertEqual(recipe.product.channel_prices.get(channel__name="Zsigmond Terasz").net_price, Decimal("3000.00"))
+        self.assertEqual(Recipe.objects.filter(name="Margherita").count(), 1)

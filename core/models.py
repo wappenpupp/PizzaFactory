@@ -124,6 +124,8 @@ class Ingredient(models.Model):
     supplier = models.CharField("beszállító", max_length=150, blank=True)
     package = models.CharField("kiszerelés", max_length=40, blank=True)
     out_of_stock = models.BooleanField("hiány", default=False)
+    allergens = models.CharField("allergének", max_length=40, blank=True,
+                                 help_text="EU 14 allergén számai vesszővel, pl. 1, 7 (1 glutén, 3 tojás, 7 tej, 12 szulfit)")
 
     class Meta:
         verbose_name = "alapanyag"
@@ -332,6 +334,15 @@ class Recipe(models.Model):
     @property
     def cost_per_piece(self):
         return sum((line.cost for line in self.lines.all()), Decimal("0")).quantize(Decimal("0.1"))
+
+    @property
+    def allergens(self):
+        """A sorok alapanyagainak allergénjei együtt, pl. "1, 7, 12"."""
+        nums = set()
+        for line in self.lines.select_related("ingredient"):
+            if line.ingredient and line.ingredient.allergens:
+                nums |= {int(x) for x in line.ingredient.allergens.replace(" ", "").split(",") if x.isdigit()}
+        return ", ".join(str(n) for n in sorted(nums))
 
 
 class RecipeItem(models.Model):
