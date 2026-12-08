@@ -1,0 +1,16 @@
+{% extends "core/base.html" %}{% block content %}
+<h1>Jogi mappa</h1>
+<p class="muted">Szerződések, engedélyek, tervdokumentációk. A fájlok csak bejelentkezve nyithatók meg.
+<a href="/admin/core/legaldocument/add/">+ Új dokumentum feltöltése</a></p>
+<p><a href="{% url 'legal_list' %}">{% if not current %}<strong>Mind</strong>{% else %}Mind{% endif %}</a>
+{% for key, label in categories %} · <a href="?kategoria={{ key }}">{% if current == key %}<strong>{{ label }}</strong>{% else %}{{ label }}{% endif %}</a>{% endfor %}</p>
+<table><thead><tr><th>Cím</th><th>Kategória</th><th>Cég</th><th>Kelte</th><th>Érvényes</th><th></th></tr></thead><tbody>
+{% for d in docs %}<tr>
+<td><a href="{% url 'legal_file' d.pk %}" target="_blank" rel="noopener">{{ d.title }}</a>{% if d.notes %}<br><span class="muted">{{ d.notes|truncatechars:120 }}</span>{% endif %}</td>
+<td>{{ d.get_category_display }}</td><td>{{ d.company|default:"közös" }}</td>
+<td>{{ d.document_date|date:"Y.m.d."|default:"–" }}</td>
+<td>{% if d.valid_until %}{% if d.valid_until < today %}<strong>lejárt: </strong>{% endif %}{{ d.valid_until|date:"Y.m.d." }}{% else %}–{% endif %}</td>
+<td><a href="{% url 'legal_file' d.pk %}?letoltes=1">Letöltés</a> · <a href="/admin/core/legaldocument/{{ d.pk }}/change/">Szerkesztés</a></td>
+</tr>{% empty %}<tr><td colspan="6" class="muted">Még nincs feltöltött dokumentum.</td></tr>{% endfor %}
+</tbody></table>
+{% endblock %}

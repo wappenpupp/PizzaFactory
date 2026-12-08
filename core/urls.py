@@ -7,4 +7,6 @@ urlpatterns = [
     path("terv/<str:short_name>/", views.company_plan, name="company_plan"),
     path("sutes/<str:short_name>/<str:date>/", views.bake_list, name="bake_list"),
     path("elszamolas/<int:year>/<int:month>/", views.settlement, name="settlement"),
+    path("jogi/", views.legal_list, name="legal_list"),
+    path("jogi/<int:pk>/", views.legal_file, name="legal_file"),
 ]

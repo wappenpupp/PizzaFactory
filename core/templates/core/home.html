@@ -37,7 +37,7 @@
 .links a{padding:.42rem .8rem;border-radius:999px;text-decoration:none;font-size:.9rem;border:1px solid currentColor;color:inherit;transition:background .2s,color .2s}
 .sebaj .links a:hover{background:#6b6a1f;color:#fff}.pizzalab .links a:hover{background:#b5482c;color:#fff}
 .plan{font-size:.9rem;margin:.2rem 0 .9rem;opacity:.85}
-.lower{display:grid;grid-template-columns:1fr 1fr;gap:1.4rem;margin-top:1.8rem}
+.lower{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1.4rem;margin-top:1.8rem}
 .panel{background:#fff;border:1px solid #eee;border-radius:16px;padding:1rem 1.3rem}
 .panel h2{font-size:1.05rem;margin:.2rem 0 .6rem}
 .panel ul{margin:0;padding-left:1.1rem}
@@ -89,6 +89,10 @@
 <div class="lower">
   <div class="panel"><h2>Sütési listák</h2>
     <ul>{% for c, d in order_days %}<li><a href="{% url 'bake_list' c d|date:'Y-m-d' %}">{{ c }} – {{ d|date:"F j., l" }}</a></li>{% empty %}<li class="muted">Nincs rendelés az elmúlt két hétben vagy előre.</li>{% endfor %}</ul>
+  </div>
+  <div class="panel"><h2>Jogi mappa</h2>
+    <ul>{% for d in legal_docs %}<li><a href="{% url 'legal_file' d.pk %}" target="_blank" rel="noopener">{{ d.title }}</a> <span class="muted">· {{ d.get_category_display }}</span></li>{% empty %}<li class="muted">Még nincs feltöltött dokumentum.</li>{% endfor %}</ul>
+    <p><a href="{% url 'legal_list' %}">Összes dokumentum</a> · <a href="/admin/core/legaldocument/add/">+ Feltöltés</a></p>
   </div>
   <div class="panel"><h2>Közös költség elszámolás</h2>
     <ul>{% for m in months %}<li><a href="{% url 'settlement' m.year m.month %}">{{ m|date:"Y. F" }}</a></li>{% empty %}<li class="muted">Még nincs rögzített közös költség.</li>{% endfor %}</ul>

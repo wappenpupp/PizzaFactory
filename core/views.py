@@ -3,11 +3,13 @@ import datetime
 from django.contrib.staticfiles import finders
 
 from django.contrib.auth.decorators import login_required
-from django.http import Http404
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, render
 
 from . import reports
-from .models import Company, Order, SharedCost, user_company
+from django.db.models import Q
+
+from .models import Company, LegalDocument, Order, SharedCost, user_company
 
 
 @login_required
@@ -21,6 +23,7 @@ def home(request):
     cards = [dict(reports.company_dashboard(c), theme=themes.get(c.short_name, "plain")) for c in companies]
     return render(request, "core/home.html", {"cards": cards, "months": months, "order_days": order_days,
                                               "today": datetime.date.today(),
+                                              "legal_docs": _legal_docs(request.user)[:5],
                                               "pizzalab_logo": finders.find("core/img/pizzalab.png") is not None})
 
 
@@ -51,3 +54,30 @@ def settlement(request, year, month):
     return render(request, "core/settlement.html", {
         "month": month_date, "lines": lines, "totals": totals, "split": split, "shared_area": shared,
     })
+
+
+def _legal_docs(user):
+    own = user_company(user)
+    docs = LegalDocument.objects.select_related("company")
+    return docs.filter(Q(company=own) | Q(company__isnull=True)) if own else docs
+
+
+@login_required
+def legal_list(request):
+    docs = _legal_docs(request.user)
+    cat = request.GET.get("kategoria")
+    if cat:
+        docs = docs.filter(category=cat)
+    return render(request, "core/legal_list.html", {"docs": docs, "categories": LegalDocument.Category.choices,
+                                                    "current": cat, "today": datetime.date.today()})
+
+
+@login_required
+def legal_file(request, pk):
+    doc = get_object_or_404(_legal_docs(request.user), pk=pk)
+    try:
+        fh = doc.file.open("rb")
+    except FileNotFoundError:
+        raise Http404
+    name = doc.file.name.rsplit("/", 1)[-1].split("_", 1)[-1]
+    return FileResponse(fh, as_attachment=request.GET.get("letoltes") == "1", filename=name)

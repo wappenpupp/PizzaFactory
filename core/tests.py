@@ -102,3 +102,50 @@ class ProductionTests(TestCase):
         self.client.login(username="admin", password="pw")
         self.assertEqual(self.client.get("/sutes/Sebaj/2026-12-12/").status_code, 200)
         self.assertEqual(self.client.get("/admin/core/recipe/%d/change/" % recipe.pk).status_code, 200)
+
+
+class LegalFolderTests(TestCase):
+    def setUp(self):
+        import tempfile
+
+        from django.contrib.auth.models import Group
+        from django.core.files.base import ContentFile
+        from django.test import override_settings
+
+        from .models import LegalDocument, UserProfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.override = override_settings(MEDIA_ROOT=self.tmp.name)
+        self.override.enable()
+        call_command("seed_base", verbosity=0)
+        call_command("setup_access", verbosity=0)
+        sebaj = Company.objects.get(short_name="Sebaj")
+        pl = Company.objects.get(short_name="Pizza-Lab")
+        self.shared = LegalDocument(title="Műszaki leírás", category="technical")
+        self.shared.file.save("leiras.pdf", ContentFile(b"%PDF-1.4 kozos"))
+        self.other = LegalDocument(title="Pizza-Lab bérleti szerződés", category="contract", company=pl)
+        self.other.file.save("berlet.pdf", ContentFile(b"%PDF-1.4 pl"))
+        user = User.objects.create_user("gergo", password="pw", is_staff=True)
+        user.groups.add(Group.objects.get(name="Munkatárs"))
+        UserProfile.objects.create(user=user, company=sebaj)
+
+    def tearDown(self):
+        self.override.disable()
+        self.tmp.cleanup()
+
+    def test_login_required(self):
+        r = self.client.get(f"/jogi/{self.shared.pk}/")
+        self.assertEqual(r.status_code, 302)
+
+    def test_company_user_sees_shared_not_other(self):
+        self.client.login(username="gergo", password="pw")
+        r = self.client.get(f"/jogi/{self.shared.pk}/")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(b"".join(r.streaming_content), b"%PDF-1.4 kozos")
+        self.assertEqual(self.client.get(f"/jogi/{self.other.pk}/").status_code, 404)
+        html = self.client.get("/jogi/").content.decode()
+        self.assertIn("Műszaki leírás", html)
+        self.assertNotIn("bérleti", html)
+        self.assertEqual(self.client.get("/admin/core/legaldocument/add/").status_code, 200)
+
+    def test_files_not_under_static(self):
+        self.assertFalse(self.shared.file.url.startswith("/static/"))

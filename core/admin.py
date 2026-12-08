@@ -248,3 +248,22 @@ class ProductionBatchAdmin(CompanyScoped):
     list_filter = ["date", "product__company", "channel"]
     date_hierarchy = "date"
     autocomplete_fields = ["product"]
+
+
+@admin.register(m.LegalDocument)
+class LegalDocumentAdmin(CompanyScoped):
+    include_shared = True
+    list_display = ("title", "category", "company", "document_date", "valid_until", "open_link", "uploaded_at")
+    list_filter = ("category", "company")
+    search_fields = ("title", "notes")
+    date_hierarchy = "uploaded_at"
+
+    @admin.display(description="megnyitás")
+    def open_link(self, obj):
+        from django.utils.html import format_html
+        return format_html('<a href="{}" target="_blank" rel="noopener">fájl</a>', obj.get_absolute_url())
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.uploaded_by = request.user
+        super().save_model(request, obj, form, change)

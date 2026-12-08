@@ -32,6 +32,8 @@ DJANGO_DB_PATH=$DATA/db.sqlite3
 ENV
   chmod 600 "$ENVFILE"
 fi
+grep -q DJANGO_MEDIA_ROOT "$ENVFILE" || echo "DJANGO_MEDIA_ROOT=$DATA/media" >> "$ENVFILE"
+mkdir -p "$DATA/media"; chmod 700 "$DATA/media"
 set -a; source "$ENVFILE"; set +a
 
 echo "== Adatbázis"

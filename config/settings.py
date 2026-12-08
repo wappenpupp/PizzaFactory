@@ -126,6 +126,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 LOGIN_URL = '/admin/login/'
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# Feltöltött fájlok (jogi mappa) – a szerveren a repón kívül, és NINCS nyilvános URL-jük:
+# csak a bejelentkezést kérő core.views.legal_file adja ki őket.
+MEDIA_ROOT = os.environ.get("DJANGO_MEDIA_ROOT", BASE_DIR / "media")
+FILE_UPLOAD_PERMISSIONS = 0o600
 CSRF_TRUSTED_ORIGINS = [o for o in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o]
 
 if not DEBUG:

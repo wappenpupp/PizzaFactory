@@ -437,3 +437,49 @@ def user_company(user):
         return None
     profile = getattr(user, "profile", None)
     return profile.company if profile else None
+
+
+def _legal_upload_path(instance, filename):
+    import datetime as _dt
+    import os as _os
+    import uuid as _uuid
+    base, ext = _os.path.splitext(filename)
+    return f"jogi/{_dt.date.today():%Y}/{_uuid.uuid4().hex[:8]}_{base[:80]}{ext.lower()}"
+
+
+class LegalDocument(models.Model):
+    """Jogi mappa: szerződések, engedélyek, tervdokumentációk. A fájl a szerveren,
+    a webes mappán kívül van, és csak bejelentkezve tölthető le (core.views.legal_file)."""
+
+    class Category(models.TextChoices):
+        CONTRACT = "contract", "szerződés"
+        PERMIT = "permit", "engedély, hatósági határozat"
+        TECHNICAL = "technical", "műszaki / tervdokumentáció"
+        PROPERTY = "property", "ingatlan (tulajdoni lap, bérlet)"
+        CORPORATE = "corporate", "cégügyek"
+        FOOD_SAFETY = "food_safety", "élelmiszerbiztonság, HACCP"
+        OTHER = "other", "egyéb"
+
+    company = models.ForeignKey(Company, on_delete=models.PROTECT, null=True, blank=True, related_name="legal_documents",
+                                verbose_name="cég", help_text="üres = közös (mindkét cég látja)")
+    category = models.CharField("kategória", max_length=20, choices=Category.choices, default=Category.OTHER)
+    title = models.CharField("cím", max_length=200)
+    file = models.FileField("fájl", upload_to=_legal_upload_path)
+    document_date = models.DateField("dokumentum kelte", null=True, blank=True)
+    valid_until = models.DateField("érvényes eddig", null=True, blank=True, help_text="pl. engedély, szerződés lejárata")
+    notes = models.TextField("megjegyzés", blank=True)
+    uploaded_at = models.DateTimeField("feltöltve", auto_now_add=True)
+    uploaded_by = models.ForeignKey("auth.User", on_delete=models.SET_NULL, null=True, blank=True, editable=False,
+                                    verbose_name="feltöltötte")
+
+    class Meta:
+        verbose_name = "jogi dokumentum"
+        verbose_name_plural = "jogi dokumentumok"
+        ordering = ["-uploaded_at"]
+
+    def __str__(self):
+        return self.title
+
+    def get_absolute_url(self):
+        from django.urls import reverse
+        return reverse("legal_file", args=[self.pk])
