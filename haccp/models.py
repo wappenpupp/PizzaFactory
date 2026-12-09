@@ -118,6 +118,63 @@ class CleaningTask(models.Model):
         return f"{room}{self.area} ({self.get_frequency_display()})"
 
 
+class CriticalLimit(models.Model):
+    """Szerkeszthető határérték: CCP folyamatok (hőkezelés, hűtés, fagyasztás), áruátvételi
+    kategóriák, hőmérő-tűrés. Újat bármikor fel lehet venni az adminban."""
+
+    class Kind(models.TextChoices):
+        HEAT = "heat", "hőkezelés (min. maghő)"
+        COOL = "cool", "visszahűtés / fagyasztás (max. záró maghő, max. idő)"
+        RECEIVING = "receiving", "áruátvétel (átvételi hőmérséklet)"
+        CALIBRATION = "calibration", "hőmérő ellenőrzés (± tűrés)"
+
+    kind = models.CharField("típus", max_length=12, choices=Kind.choices)
+    name = models.CharField("megnevezés", max_length=120)
+    company = company_fk("haccp_limits")
+    min_c = models.DecimalField("min °C", max_digits=5, decimal_places=1, null=True, blank=True,
+                                help_text="hőkezelés: legalább ennyi maghő; átvétel: legalább ennyi")
+    max_c = models.DecimalField("max °C", max_digits=5, decimal_places=1, null=True, blank=True,
+                                help_text="hűtés/átvétel: legfeljebb ennyi; hőmérőnél a megengedett ± eltérés")
+    max_minutes = models.PositiveSmallIntegerField("max. idő (perc)", null=True, blank=True,
+                                                   help_text="hűtésnél / fagyasztásnál")
+    position = models.PositiveSmallIntegerField("sorrend", default=0)
+    active = models.BooleanField("aktív", default=True)
+
+    class Meta:
+        verbose_name = "határérték"
+        verbose_name_plural = "határértékek (CCP, átvétel, hőmérő)"
+        ordering = ["kind", "position", "name"]
+
+    def __str__(self):
+        return f"{self.name} ({self.describe()})"
+
+    def describe(self):
+        if self.kind == "heat":
+            return f"≥ {self.min_c:g} °C" if self.min_c is not None else "–"
+        if self.kind == "calibration":
+            return f"± {self.max_c:g} °C" if self.max_c is not None else "–"
+        parts = []
+        if self.min_c is not None:
+            parts.append(f"≥ {self.min_c:g} °C")
+        if self.max_c is not None:
+            parts.append(f"≤ {self.max_c:g} °C")
+        if self.max_minutes:
+            parts.append(f"{self.max_minutes} percen belül")
+        return ", ".join(parts) or "nincs hőmérséklet-határ"
+
+    def passes(self, value=None, minutes=None):
+        if self.kind == "calibration":
+            return value is None or self.max_c is None or abs(value) <= self.max_c
+        if value is not None:
+            if self.min_c is not None and value < self.min_c:
+                return False
+            if self.max_c is not None and value > self.max_c:
+                return False
+        if self.max_minutes and minutes is not None and minutes > self.max_minutes:
+            return False
+        return True
+
+
 # --------------------------------------------------------------------------- naplók
 
 
@@ -197,14 +254,17 @@ class ReceivingRecord(LogBase):
     quantity = models.CharField("mennyiség", max_length=40, blank=True)
     lot = models.CharField("tételszám / LOT", max_length=60, blank=True)
     best_before = models.DateField("min. megőrzés / fogy. határidő", null=True, blank=True)
-    temperature_c = models.DecimalField("átvételi °C", max_digits=5, decimal_places=1, null=True, blank=True,
-                                        help_text="hűtött ≤ 5 °C, fagyasztott ≤ −18 °C")
+    category = models.ForeignKey(CriticalLimit, on_delete=models.PROTECT, null=True, blank=True, related_name="+",
+                                 verbose_name="áru kategória (határérték)",
+                                 limit_choices_to={"kind": "receiving", "active": True})
+    temperature_c = models.DecimalField("átvételi °C", max_digits=5, decimal_places=1, null=True, blank=True)
     packaging_ok = models.BooleanField("csomagolás, jelölés rendben", default=True)
     documents_ok = models.BooleanField("szállítólevél / számla rendben", default=True)
     accepted = models.BooleanField("átvéve", default=True)
     corrective_action = models.CharField("eltérés / intézkedés", max_length=250, blank=True)
 
-    list_fields = ["date", "supplier", "item", "lot", "best_before", "temperature_c", "accepted", "corrective_action"]
+    list_fields = ["date", "supplier", "item", "lot", "best_before", "category", "temperature_c", "accepted",
+                   "corrective_action"]
 
     class Meta(LogBase.Meta):
         verbose_name = "áruátvétel"
@@ -215,7 +275,8 @@ class ReceivingRecord(LogBase):
         return self.compute_ok()
 
     def compute_ok(self):
-        return self.accepted and self.packaging_ok and self.documents_ok
+        temp_ok = self.category.passes(self.temperature_c) if self.category_id else True
+        return temp_ok and self.accepted and self.packaging_ok and self.documents_ok
 
     def __str__(self):
         return f"{self.date} {self.supplier} – {self.item}"
@@ -224,16 +285,9 @@ class ReceivingRecord(LogBase):
 class HeatTreatmentRecord(LogBase):
     """CCP – sütés / főzés maghőmérséklete."""
 
-    class Process(models.TextChoices):
-        BAKE_BREAD = "bread", "kenyér, pékáru sütése"
-        BAKE_PIZZA = "pizza", "pizza / taglio elősütése"
-        COOK = "cook", "főzés (szósz, töltelék, krém)"
-        PASTA = "pasta", "tészta / ravioli blansírozás"
-
-    LIMITS = {"bread": Decimal("92"), "pizza": Decimal("75"), "cook": Decimal("75"), "pasta": Decimal("75")}
-
     company = company_fk("+")
-    process = models.CharField("folyamat", max_length=10, choices=Process.choices)
+    process = models.ForeignKey(CriticalLimit, on_delete=models.PROTECT, verbose_name="folyamat (határérték)",
+                                limit_choices_to={"kind": "heat", "active": True}, related_name="+")
     product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="termék")
     product_text = models.CharField("termék (ha nincs a listában)", max_length=150, blank=True)
     batch_code = models.CharField("tételszám", max_length=40, blank=True)
@@ -250,7 +304,7 @@ class HeatTreatmentRecord(LogBase):
         verbose_name_plural = "hőkezelési napló (CCP)"
 
     def compute_ok(self):
-        return self.core_temp_c >= self.LIMITS.get(self.process, Decimal("75"))
+        return self.process.passes(self.core_temp_c)
 
     def save(self, *args, **kwargs):
         self.ok = self.compute_ok()
@@ -263,14 +317,9 @@ class HeatTreatmentRecord(LogBase):
 class CoolingRecord(LogBase):
     """CCP – visszahűtés sokkolóban, illetve fagyasztás."""
 
-    class Mode(models.TextChoices):
-        CHILL = "chill", "visszahűtés (≤ +5 °C, 90 percen belül)"
-        FREEZE = "freeze", "fagyasztás (≤ −18 °C mag, 240 percen belül)"
-
-    LIMITS = {"chill": (Decimal("5"), 90), "freeze": (Decimal("-18"), 240)}
-
     company = company_fk("+")
-    mode = models.CharField("mód", max_length=10, choices=Mode.choices)
+    mode = models.ForeignKey(CriticalLimit, on_delete=models.PROTECT, verbose_name="mód (határérték)",
+                             limit_choices_to={"kind": "cool", "active": True}, related_name="+")
     product = models.ForeignKey(Product, on_delete=models.SET_NULL, null=True, blank=True, verbose_name="termék")
     product_text = models.CharField("termék (ha nincs a listában)", max_length=150, blank=True)
     batch_code = models.CharField("tételszám", max_length=40, blank=True)
@@ -297,15 +346,14 @@ class CoolingRecord(LogBase):
         return int((b - a).total_seconds() // 60)
 
     def compute_ok(self):
-        limit_c, limit_min = self.LIMITS[self.mode]
-        return self.end_temp_c <= limit_c and self.minutes <= limit_min
+        return self.mode.passes(self.end_temp_c, self.minutes)
 
     def save(self, *args, **kwargs):
         self.ok = self.compute_ok()
         super().save(*args, **kwargs)
 
     def __str__(self):
-        return f"{self.date} {self.product or self.product_text} {self.get_mode_display()}"
+        return f"{self.date} {self.product or self.product_text} {self.mode.name}"
 
 
 class TraceRecord(LogBase):
@@ -400,7 +448,10 @@ class CalibrationRecord(LogBase):
     method = models.CharField("módszer", max_length=60, default="olvadó jég (0 °C)")
     reference_c = models.DecimalField("referencia °C", max_digits=5, decimal_places=1, default=0)
     measured_c = models.DecimalField("mért °C", max_digits=5, decimal_places=1)
-    ok = models.BooleanField("megfelelt (±1 °C)", default=True, editable=False)
+    tolerance = models.ForeignKey(CriticalLimit, on_delete=models.PROTECT, null=True, blank=True, related_name="+",
+                                  verbose_name="tűrés", limit_choices_to={"kind": "calibration", "active": True},
+                                  help_text="üresen ±1 °C")
+    ok = models.BooleanField("megfelelt", default=True, editable=False)
     corrective_action = models.CharField("intézkedés", max_length=250, blank=True)
 
     list_fields = ["date", "thermometer", "method", "reference_c", "measured_c", "ok", "corrective_action"]
@@ -410,7 +461,8 @@ class CalibrationRecord(LogBase):
         verbose_name_plural = "hőmérő-ellenőrzési napló"
 
     def compute_ok(self):
-        return abs(self.measured_c - self.reference_c) <= 1
+        diff = self.measured_c - self.reference_c
+        return self.tolerance.passes(diff) if self.tolerance_id else abs(diff) <= 1
 
     def save(self, *args, **kwargs):
         self.ok = self.compute_ok()
@@ -511,3 +563,116 @@ class Verification(LogBase):
     @property
     def ok(self):
         return self.result_ok
+
+
+# --------------------------------------------------------------------------- saját nyilvántartások
+
+
+class CustomLog(models.Model):
+    """Adminban felvehető új nyilvántartás-típus, tetszőleges mezőkkel (pl. olajcsere, fritőz,
+    allergénváltás, tésztagép ellenőrzés). Kód módosítása nélkül bővíthető."""
+
+    class Period(models.TextChoices):
+        EVENT = "event", "eseményenként"
+        DAY = "day", "naponta"
+        WEEK = "week", "hetente"
+        MONTH = "month", "havonta"
+        QUARTER = "quarter", "negyedévente"
+        YEAR = "year", "évente"
+
+    name = models.CharField("megnevezés", max_length=120)
+    company = company_fk("haccp_custom_logs")
+    period = models.CharField("gyakoriság", max_length=8, choices=Period.choices, default=Period.EVENT)
+    times_per_period = models.PositiveSmallIntegerField("hányszor az időszakban", default=1,
+                                                        help_text="pl. naponta 2× → 2")
+    group = models.CharField("csoport", max_length=60, default="Saját nyilvántartások")
+    description = models.TextField("leírás / utasítás", blank=True, help_text="az űrlap tetején jelenik meg")
+    position = models.PositiveSmallIntegerField("sorrend", default=0)
+    active = models.BooleanField("aktív", default=True)
+
+    class Meta:
+        verbose_name = "saját nyilvántartás típus"
+        verbose_name_plural = "saját nyilvántartás típusok (bővítés)"
+        ordering = ["group", "position", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class CustomField(models.Model):
+    class Kind(models.TextChoices):
+        TEXT = "text", "szöveg"
+        LONGTEXT = "longtext", "hosszú szöveg"
+        NUMBER = "number", "szám"
+        TEMP = "temp", "hőmérséklet °C"
+        BOOL = "bool", "igen / nem (pipa)"
+        DATE = "date", "dátum"
+        TIME = "time", "időpont"
+        CHOICE = "choice", "választólista"
+        PRODUCT = "product", "termék (CRM terméklista)"
+        INGREDIENT = "ingredient", "alapanyag (CRM alapanyag-lista)"
+        EQUIPMENT = "equipment", "gép / eszköz (CRM)"
+        ROOM = "room", "helyiség (CRM)"
+
+    log = models.ForeignKey(CustomLog, on_delete=models.CASCADE, related_name="fields", verbose_name="nyilvántartás")
+    label = models.CharField("mező neve", max_length=120)
+    kind = models.CharField("típus", max_length=10, choices=Kind.choices, default=Kind.TEXT)
+    required = models.BooleanField("kötelező", default=False)
+    choices = models.TextField("választható értékek", blank=True, help_text="választólistánál soronként egy")
+    min_value = models.DecimalField("min. határérték", max_digits=9, decimal_places=2, null=True, blank=True)
+    max_value = models.DecimalField("max. határérték", max_digits=9, decimal_places=2, null=True, blank=True)
+    ok_value = models.BooleanField("pipánál ez a megfelelő érték", default=True,
+                                   help_text="pl. „hibát talált?” mezőnél vedd ki a pipát")
+    help_text = models.CharField("súgó", max_length=200, blank=True)
+    position = models.PositiveSmallIntegerField("sorrend", default=0)
+
+    class Meta:
+        verbose_name = "mező"
+        verbose_name_plural = "mezők"
+        ordering = ["position", "id"]
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def key(self):
+        return f"f{self.pk}"
+
+    def passes(self, value):
+        """Határérték: szám/hőmérséklet min–max, pipa a megfelelő értékre."""
+        if value in (None, ""):
+            return True
+        if self.kind in ("number", "temp"):
+            v = Decimal(str(value))
+            if self.min_value is not None and v < self.min_value:
+                return False
+            if self.max_value is not None and v > self.max_value:
+                return False
+        if self.kind == "bool":
+            return bool(value) == self.ok_value
+        return True
+
+    @property
+    def limits(self):
+        if self.kind == "bool":
+            return "megfelelő: " + ("igen" if self.ok_value else "nem")
+        lo = f"{self.min_value:g}" if self.min_value is not None else ""
+        hi = f"{self.max_value:g}" if self.max_value is not None else ""
+        if lo and hi:
+            return f"{lo} … {hi}"
+        return f"≥ {lo}" if lo else f"≤ {hi}" if hi else ""
+
+
+class CustomEntry(LogBase):
+    log = models.ForeignKey(CustomLog, on_delete=models.PROTECT, related_name="entries", verbose_name="nyilvántartás")
+    company = company_fk("+")
+    values = models.JSONField("értékek", default=dict)
+    ok = models.BooleanField("megfelelt", default=True)
+    corrective_action = models.CharField("helyesbítő intézkedés", max_length=250, blank=True)
+
+    class Meta(LogBase.Meta):
+        verbose_name = "saját nyilvántartás bejegyzés"
+        verbose_name_plural = "saját nyilvántartás bejegyzések"
+
+    def __str__(self):
+        return f"{self.date} {self.log}"

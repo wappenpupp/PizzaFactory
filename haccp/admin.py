@@ -32,6 +32,34 @@ class CleaningTaskAdmin(Scoped):
     search_fields = ["area", "method"]
 
 
+@admin.register(m.CriticalLimit)
+class CriticalLimitAdmin(Scoped):
+    list_display = ["name", "kind", "company", "min_c", "max_c", "max_minutes", "active"]
+    list_editable = ["min_c", "max_c", "max_minutes", "active"]
+    list_filter = ["kind", "company", "active"]
+
+
+class CustomFieldInline(admin.TabularInline):
+    model = m.CustomField
+    extra = 3
+    fields = ["position", "label", "kind", "required", "min_value", "max_value", "ok_value", "choices", "help_text"]
+
+
+@admin.register(m.CustomLog)
+class CustomLogAdmin(Scoped):
+    list_display = ["name", "company", "period", "times_per_period", "group", "active"]
+    list_filter = ["company", "period", "active"]
+    inlines = [CustomFieldInline]
+
+
+@admin.register(m.CustomEntry)
+class CustomEntryAdmin(Scoped):
+    list_display = ["date", "log", "company", "ok", "corrective_action", "recorded_by"]
+    list_filter = ["log", "company", "ok"]
+    date_hierarchy = "date"
+    readonly_fields = ["recorded_by", "created_at"]
+
+
 class LogAdmin(Scoped):
     date_hierarchy = "date"
     list_filter = ["company"]

@@ -16,6 +16,6 @@ class Command(BaseCommand):
         # a mérési pontokat és a takarítási tervet szerkeszthetik.
         haccp = Permission.objects.filter(content_type__app_label="haccp").filter(
             Q(codename__startswith="view_") | Q(codename__startswith="add_")
-            | Q(content_type__model__in=["monitoredunit", "cleaningtask"]))
+            | Q(content_type__model__in=["monitoredunit", "cleaningtask", "criticallimit", "customlog", "customfield"]))
         group.permissions.set(list(perms) + list(haccp))
         self.stdout.write(self.style.SUCCESS(f"Munkatárs csoport: {perms.count() + haccp.count()} jogosultság."))

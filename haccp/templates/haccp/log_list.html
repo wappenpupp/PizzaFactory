@@ -5,7 +5,7 @@
 <h1>{{ spec.title }} – {{ month|date:"Y. F" }}</h1>
 {% for msg in messages %}<p class="msg">{{ msg }}</p>{% endfor %}
 <div class="bar noprint">
-  <a class="btn" href="{% url 'haccp:log_new' spec.slug %}">+ Új bejegyzés</a>
+  {% if custom %}<a class="btn" href="{% url 'haccp:custom_new' custom.pk %}">+ Új bejegyzés</a>{% else %}<a class="btn" href="{% url 'haccp:log_new' spec.slug %}">+ Új bejegyzés</a>{% endif %}
   <a href="?honap={{ prev }}">← előző hónap</a> · <a href="?honap={{ next }}">következő hónap →</a> ·
   <a href="#" onclick="window.print();return false">Nyomtatás</a>
   <span class="muted">Gyakoriság: {{ spec.frequency }}</span>

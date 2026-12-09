@@ -107,6 +107,13 @@ def status_for(scope, day):
         done = sum(1 for t in group if t.records.filter(date__gte=start, date__lte=day, done=True).exists())
         rows.append(dict(title=f"Takarítás – {label}", freq=label, done=done, need=len(group), url="cleaning_sheet",
                          note=""))
+    # saját (adminban felvett) nyilvántartások
+    for log in scope_filter(m.CustomLog.objects.filter(active=True).exclude(period="event"), scope):
+        start = period_start(log.period, day)
+        n = log.entries.filter(date__gte=start, date__lte=day)
+        n = (n.filter(company=scope) if scope else n.filter(company__isnull=True)).count()
+        rows.append(dict(title=log.name, freq=log.get_period_display(), done=min(n, log.times_per_period),
+                         need=log.times_per_period, url=f"custom:{log.pk}", note=""))
     # időszakos naplók
     for spec in LOGS:
         if spec.period in ("event", "day"):

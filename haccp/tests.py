@@ -67,7 +67,8 @@ class HaccpTests(TestCase):
 
     def test_ccp_form_flags_deviation(self):
         self.client.force_login(self.boss)
-        data = {"date": "2026-12-12", "process": "cook", "product_text": "Paradicsomszósz", "core_temp_c": "65",
+        cook = m.CriticalLimit.objects.get(kind="heat", name__startswith="főzés")
+        data = {"date": "2026-12-12", "process": cook.pk, "product_text": "Paradicsomszósz", "core_temp_c": "65",
                 "company": ""}
         r = self.client.post("/haccp/naplo/hokezeles/uj/", data)
         self.assertContains(r, "írd be, mit tettél")
@@ -92,3 +93,44 @@ class HaccpTests(TestCase):
         for x in (a, b, c):
             x.refresh_from_db()
         self.assertEqual((a.allergens, b.allergens, c.allergens), ("1", "-", "7, 99"))
+
+    def test_limits_editable(self):
+        lim = m.CriticalLimit.objects.get(kind="heat", name__startswith="főzés")
+        lim.min_c = 60
+        lim.save()
+        r = m.HeatTreatmentRecord.objects.create(process=lim, product_text="x", core_temp_c=65)
+        self.assertTrue(r.ok)
+        cool = m.CriticalLimit.objects.get(kind="cool", name="fagyasztás")
+        rec = m.CoolingRecord.objects.create(mode=cool, product_text="pizza", start_time=datetime.time(10, 0), start_temp_c=20,
+                                             end_time=datetime.time(15, 0), end_temp_c=-20)
+        self.assertFalse(rec.ok)  # 300 perc > 240
+
+    def test_every_product_selectable(self):
+        from core.models import Product
+        pl_prod = Product.objects.create(company=self.pl, name="Ravioli spenótos")
+        sb_prod = Product.objects.create(company=self.sebaj, name="Paraszt kenyér")
+        self.client.force_login(self.gergo)
+        page = self.client.get("/haccp/naplo/tetel/uj/").content.decode()
+        self.assertIn("Ravioli spenótos", page)
+        self.assertIn("Paraszt kenyér", page)
+
+    def test_custom_log(self):
+        log = m.CustomLog.objects.create(name="Fritőz olajcsere", period="week")
+        temp = m.CustomField.objects.create(log=log, label="Olaj hőfok", kind="temp", max_value=180)
+        prod = m.CustomField.objects.create(log=log, label="Termék", kind="product")
+        ok = m.CustomField.objects.create(log=log, label="Szűrő tiszta", kind="bool")
+        from core.models import Product
+        p = Product.objects.create(company=self.pl, name="Taglio")
+        self.client.force_login(self.gergo)
+        self.assertEqual(self.client.get("/haccp/").status_code, 200)
+        self.assertContains(self.client.get(f"/haccp/sajat/{log.pk}/uj/"), "Olaj hőfok")
+        r = self.client.post(f"/haccp/sajat/{log.pk}/uj/", {"date": "2026-12-12", temp.key: "190", prod.key: p.pk,
+                                                           ok.key: "on"})
+        self.assertContains(r, "Határon kívüli")
+        r = self.client.post(f"/haccp/sajat/{log.pk}/uj/", {"date": "2026-12-12", temp.key: "190", prod.key: p.pk,
+                                                           ok.key: "on", "corrective_action": "olaj cserélve"})
+        self.assertEqual(r.status_code, 302)
+        e = m.CustomEntry.objects.get()
+        self.assertFalse(e.ok)
+        self.assertEqual(e.values[str(prod.pk)], "Pizza-Lab · Taglio")
+        self.assertContains(self.client.get(f"/haccp/sajat/{log.pk}/?honap=2026-12"), "olaj cserélve")

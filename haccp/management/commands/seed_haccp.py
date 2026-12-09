@@ -1,4 +1,4 @@
-"""HACCP kiinduló törzsadatok: mérési pontok és takarítási-fertőtlenítési terv
+"""HACCP kiinduló törzsadatok: határértékek, mérési pontok és takarítási-fertőtlenítési terv
 a 2026-12-08-i zónarajz szerint. Csak üres táblát tölt fel, így a felületen
 végzett módosításokat (törlés, átírás) a telepítő nem írja vissza."""
 
@@ -7,7 +7,7 @@ from decimal import Decimal
 from django.core.management.base import BaseCommand
 
 from core.models import Company, Room
-from haccp.models import CleaningTask, MonitoredUnit
+from haccp.models import CleaningTask, CriticalLimit, MonitoredUnit
 
 D = Decimal
 
@@ -23,6 +23,22 @@ UNITS = [
     (None, "021", "Alapanyag fagyasztó", "freezer", None, D("-18"), 2),
     (None, "025", "Tojás raktár", "chiller", D("5"), D("15"), 1),
     (None, "019", "Szárazáru raktárak (019–023)", "dry", None, D("25"), 1),
+]
+
+# (típus, név, min, max, max perc)
+LIMITS = [
+    ("heat", "kenyér, pékáru sütése", D("92"), None, None),
+    ("heat", "pizza / taglio elősütése", D("75"), None, None),
+    ("heat", "főzés (szósz, töltelék, krém)", D("75"), None, None),
+    ("heat", "tészta / ravioli blansírozás", D("75"), None, None),
+    ("cool", "visszahűtés sokkolóban", None, D("5"), 90),
+    ("cool", "fagyasztás", None, D("-18"), 240),
+    ("receiving", "hűtött áru (tej, tejtermék, hús)", None, D("5"), None),
+    ("receiving", "friss sajt (mozzarella, ricotta)", None, D("4"), None),
+    ("receiving", "fagyasztott áru", None, D("-18"), None),
+    ("receiving", "tojás", D("5"), D("18"), None),
+    ("receiving", "szárazáru (nincs hőmérséklet-határ)", None, None, None),
+    ("calibration", "hőmérő ±1 °C", None, D("1"), None),
 ]
 
 SAN = "tisztítás → öblítés → fertőtlenítés (engedélyezett biocid) → öblítés"
@@ -81,6 +97,10 @@ class Command(BaseCommand):
                 MonitoredUnit.objects.create(company=companies[c], room=rooms.get(room), name=name, kind=kind,
                                              min_c=lo, max_c=hi, checks_per_day=n)
             self.stdout.write(f"  mérési pont: {len(UNITS)}")
+        if not CriticalLimit.objects.exists():
+            for i, (kind, name, lo, hi, mins) in enumerate(LIMITS):
+                CriticalLimit.objects.create(kind=kind, name=name, min_c=lo, max_c=hi, max_minutes=mins, position=i)
+            self.stdout.write(f"  határérték: {len(LIMITS)}")
         if not CleaningTask.objects.exists():
             for i, (c, room, area, freq, method) in enumerate(TASKS):
                 CleaningTask.objects.create(company=companies[c], room=rooms.get(room), area=area, frequency=freq,

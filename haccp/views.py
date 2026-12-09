@@ -11,7 +11,7 @@ from core.models import Company, Product, Recipe, user_company
 
 from . import models as m
 from .allergen_rules import guess
-from .forms import form_for
+from .forms import CustomEntryForm, form_for
 from .registry import BY_SLUG, FREQ_PERIOD, LOGS, period_start, records, status_for, expiring, visible
 
 ALLERGENS = [(1, "Glutén"), (2, "Rák"), (3, "Tojás"), (4, "Hal"), (5, "Földimogyoró"), (6, "Szója"), (7, "Tej"),
@@ -42,6 +42,10 @@ def dashboard(request):
         groups.setdefault(spec.group, []).append(
             dict(spec=spec, month_count=qs.filter(date__gte=day.replace(day=1), date__lte=day).count(),
                  last=qs.first()))
+    for log in visible(m.CustomLog.objects.filter(active=True), request.user):
+        qs = visible(log.entries.all(), request.user)
+        groups.setdefault(log.group, []).append(
+            dict(custom=log, month_count=qs.filter(date__gte=day.replace(day=1), date__lte=day).count()))
     open_nc = visible(m.NonConformity.objects.filter(closed=False), request.user).count()
     return render(request, "haccp/dashboard.html", {
         "day": day, "scopes": scopes, "groups": groups, "open_nc": open_nc,
@@ -199,3 +203,43 @@ def allergens(request, short_name):
     no_allergen = company.ingredients.filter(allergens="").order_by("category", "name")
     return render(request, "haccp/allergens.html", {"company": company, "rows": rows, "allergens": ALLERGENS,
                                                     "no_recipe": no_recipe, "no_allergen": no_allergen})
+
+
+def _custom_log(request, pk):
+    return get_object_or_404(visible(m.CustomLog.objects.filter(active=True), request.user), pk=pk)
+
+
+@login_required
+def custom_list(request, pk):
+    log = _custom_log(request, pk)
+    day = _day(request)
+    month = request.GET.get("honap") or f"{day:%Y-%m}"
+    try:
+        start = datetime.date.fromisoformat(month + "-01")
+    except ValueError:
+        raise Http404
+    end = (start + datetime.timedelta(days=32)).replace(day=1)
+    fields = list(log.fields.all())
+    rows = []
+    for e in visible(log.entries.filter(date__gte=start, date__lt=end), request.user).select_related("company", "recorded_by"):
+        rows.append(dict(obj=e, cells=[e.date] + [e.values.get(str(f.pk), "–") for f in fields] + [e.ok, e.corrective_action]))
+    prev = (start - datetime.timedelta(days=1)).replace(day=1)
+    return render(request, "haccp/log_list.html", {
+        "spec": {"title": log.name, "frequency": log.get_period_display(), "slug": None}, "custom": log,
+        "rows": rows, "headers": ["dátum"] + [f.label for f in fields] + ["megfelelt", "helyesbítő intézkedés"],
+        "month": start, "prev": f"{prev:%Y-%m}", "next": f"{end:%Y-%m}",
+    })
+
+
+@login_required
+def custom_new(request, pk):
+    log = _custom_log(request, pk)
+    if request.method == "POST":
+        form = CustomEntryForm(log, request.POST, user=request.user)
+        if form.is_valid():
+            form.save(request.user)
+            messages.success(request, f"Rögzítve: {log.name}")
+            return redirect("haccp:custom_list", pk=log.pk)
+    else:
+        form = CustomEntryForm(log, user=request.user)
+    return render(request, "haccp/log_form.html", {"spec": {"title": log.name}, "custom": log, "form": form})
