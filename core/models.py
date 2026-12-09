@@ -199,6 +199,8 @@ class Room(models.Model):
     area_m2 = models.DecimalField("m²", max_digits=7, decimal_places=2)
     company = models.ForeignKey(Company, on_delete=models.SET_NULL, null=True, blank=True,
                                 verbose_name="használó cég", help_text="üres = közös")
+    shared_production = models.BooleanField("közös gyártótér", default=False,
+                                            help_text="mindkét cég gyárt benne (017, 018, 028)")
 
     class Meta:
         verbose_name = "helyiség"

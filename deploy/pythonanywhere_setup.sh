@@ -42,6 +42,7 @@ python manage.py migrate -v0
 python manage.py collectstatic --noinput -v0
 python manage.py seed_base
 python manage.py setup_access
+python manage.py seed_haccp
 XLSX="$(ls "$DATA"/*terv*.xlsx 2>/dev/null | head -1 || true)"
 if [ -n "$XLSX" ]; then
   python manage.py import_sebaj_plan "$XLSX"
@@ -53,6 +54,8 @@ PLX="$(ls "$DATA"/PizzaLab_receptura*.xlsx 2>/dev/null | head -1 || true)"
 if [ -n "$PLX" ]; then
   python manage.py import_pizzalab_recipes "$PLX" | head -1
 fi
+
+python manage.py fill_allergens
 
 echo "== WSGI fájl"
 WSGI="/var/www/${U}_eu_pythonanywhere_com_wsgi.py"

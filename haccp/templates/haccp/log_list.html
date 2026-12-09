@@ -1,0 +1,20 @@
+{% extends "core/base.html" %}{% block title %}{{ spec.title }}{% endblock %}
+{% block head %}{% include "haccp/_style.html" %}{% endblock %}
+{% block content %}
+<p class="noprint"><a href="{% url 'haccp:dashboard' %}">← HACCP</a></p>
+<h1>{{ spec.title }} – {{ month|date:"Y. F" }}</h1>
+{% for msg in messages %}<p class="msg">{{ msg }}</p>{% endfor %}
+<div class="bar noprint">
+  <a class="btn" href="{% url 'haccp:log_new' spec.slug %}">+ Új bejegyzés</a>
+  <a href="?honap={{ prev }}">← előző hónap</a> · <a href="?honap={{ next }}">következő hónap →</a> ·
+  <a href="#" onclick="window.print();return false">Nyomtatás</a>
+  <span class="muted">Gyakoriság: {{ spec.frequency }}</span>
+</div>
+<table><thead><tr>{% for h in headers %}<th>{{ h|capfirst }}</th>{% endfor %}<th>Cég / terület</th><th>Rögzítette</th></tr></thead><tbody>
+{% for r in rows %}<tr{% if not r.obj.is_ok %} style="background:#fdecee"{% endif %}>
+{% for c in r.cells %}<td>{% if c is True %}<span class="ok">igen</span>{% elif c is False %}<span class="bad">nem</span>{% elif c is None %}–{% else %}{{ c|linebreaksbr }}{% endif %}</td>{% endfor %}
+<td>{{ r.obj.company|default:"közös" }}</td><td>{{ r.obj.recorded_by|default:"–" }}</td></tr>
+{% empty %}<tr><td colspan="{{ headers|length|add:2 }}" class="muted">Ebben a hónapban nincs bejegyzés.</td></tr>{% endfor %}
+</tbody></table>
+<p class="muted">A bejegyzések utólag csak a vezető által, az adminban javíthatók (visszakövethetőség).</p>
+{% endblock %}
