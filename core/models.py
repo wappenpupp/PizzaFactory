@@ -250,6 +250,13 @@ class Investment(models.Model):
         return self.name
 
 
+def _invoice_upload_path(instance, filename):
+    import os as _os
+    import uuid as _uuid
+    base, ext = _os.path.splitext(filename)
+    return f"szamlak/{instance.month:%Y-%m}/{_uuid.uuid4().hex[:8]}_{base[:80]}{ext.lower()}"
+
+
 class SharedCost(models.Model):
     """Közös költség a két cég között egy hónapra, felosztási kulccsal."""
 
@@ -272,6 +279,8 @@ class SharedCost(models.Model):
                            help_text="kit terhel a költség; a „később eldöntendő” tételek külön látszanak az elszámolásban")
     fixed_share_pizzalab = models.DecimalField("Pizza-Lab rész % (fix aránynál)", max_digits=5, decimal_places=2,
                                                null=True, blank=True)
+    invoice = models.FileField("számla", upload_to=_invoice_upload_path, blank=True,
+                               help_text="PDF vagy kép; csak bejelentkezve tölthető le")
     notes = models.TextField("megjegyzés", blank=True)
 
     class Meta:
@@ -281,6 +290,10 @@ class SharedCost(models.Model):
 
     def __str__(self):
         return f"{self.month:%Y-%m} {self.name}"
+
+    def get_invoice_url(self):
+        from django.urls import reverse
+        return reverse("shared_cost_invoice", args=[self.pk]) if self.invoice else ""
 
 
 class MeterReading(models.Model):

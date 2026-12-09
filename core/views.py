@@ -80,3 +80,16 @@ def legal_file(request, pk):
         raise Http404
     name = doc.file.name.rsplit("/", 1)[-1].split("_", 1)[-1]
     return FileResponse(fh, as_attachment=request.GET.get("letoltes") == "1", filename=name)
+
+
+@login_required
+def shared_cost_invoice(request, pk):
+    cost = get_object_or_404(SharedCost, pk=pk)
+    if not cost.invoice:
+        raise Http404
+    try:
+        fh = cost.invoice.open("rb")
+    except FileNotFoundError:
+        raise Http404
+    name = cost.invoice.name.rsplit("/", 1)[-1].split("_", 1)[-1]
+    return FileResponse(fh, as_attachment=request.GET.get("letoltes") == "1", filename=name)

@@ -36,6 +36,22 @@ class ReportTests(TestCase):
         self.assertEqual(r["lines"][1]["parts"][self.pl], 5000)
         self.assertAlmostEqual(float(sum(r["totals"].values())), 1010000, delta=2)
 
+    def test_shared_cost_invoice_requires_login(self):
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        with tempfile.TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=tmp):
+            cost = SharedCost.objects.create(month=datetime.date(2027, 3, 1), name="Villany", amount=1000,
+                                             invoice=SimpleUploadedFile("szamla.pdf", b"%PDF-1.4 x"))
+            url = cost.get_invoice_url()
+            self.assertEqual(self.client.get(url).status_code, 302)
+            User.objects.create_user("u", "", "pw")
+            self.client.login(username="u", password="pw")
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(b"".join(r.streaming_content), b"%PDF-1.4 x")
+            r.close()
+
     def test_shared_cost_payer_and_later(self):
         month = datetime.date(2027, 2, 1)
         SharedCost.objects.create(month=month, name="Gáz", amount=40000, paid_by="pizzalab", key="sebaj")

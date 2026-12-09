@@ -236,9 +236,14 @@ class InvestmentAdmin(CompanyScoped):
 @admin.register(m.SharedCost)
 class SharedCostAdmin(CompanyScoped):
     shared_readonly = True
-    list_display = ["month", "name", "amount", "paid_by", "key", "fixed_share_pizzalab"]
+    list_display = ["month", "name", "amount", "paid_by", "key", "fixed_share_pizzalab", "invoice_link"]
     list_editable = ["paid_by", "key"]
     list_filter = ["month", "paid_by", "key"]
+
+    @admin.display(description="számla")
+    def invoice_link(self, obj):
+        from django.utils.html import format_html
+        return format_html('<a href="{}" target="_blank">megnyitás</a>', obj.get_invoice_url()) if obj.invoice else "–"
 
 
 @admin.register(m.MeterReading)
