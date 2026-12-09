@@ -303,3 +303,36 @@ class InvoiceAutofillFallbackTests(TestCase):
             cost = SharedCost.objects.get()
             self.assertTrue(cost.invoice)
             self.assertIn("ELLENŐRIZNI", cost.notes)
+
+
+class InvoiceAITests(TestCase):
+    def test_photo_uses_ai_when_key_set(self):
+        import os
+        import tempfile
+        from unittest import mock
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        User.objects.create_superuser("admin", "", "pw")
+        self.client.login(username="admin", password="pw")
+        fake = {"supplier": "Minta Kft.", "number": "A-1", "description": "takarítás", "date": datetime.date(2027, 4, 9),
+                "net": Decimal(5000), "gross": Decimal(6350)}
+        with tempfile.TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=tmp), \
+                mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "test"}), \
+                mock.patch("core.invoice_ai.read_invoice", return_value=fake) as ai:
+            img = SimpleUploadedFile("szamla.jpg", b"\xff\xd8\xff fake", content_type="image/jpeg")
+            r = self.client.post("/admin/core/sharedcost/add/", {"invoice": img, "autofill": "on", "month": "", "name": "",
+                                                                  "amount": "", "paid_by": "sebaj", "key": "later", "notes": ""})
+            self.assertEqual(r.status_code, 302)
+            ai.assert_called_once()
+        cost = SharedCost.objects.get()
+        self.assertEqual(cost.name, "Minta Kft. – takarítás")
+        self.assertEqual(cost.amount, 5000)
+        self.assertEqual(cost.month, datetime.date(2027, 4, 1))
+        self.assertIn("AI (Claude)", cost.notes)
+
+    def test_no_key_no_ai(self):
+        import os
+        from unittest import mock
+        from . import invoice_ai
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(invoice_ai.available())
