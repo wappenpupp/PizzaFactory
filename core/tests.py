@@ -272,3 +272,17 @@ class InvoiceAutofillTests(TestCase):
                                                               "paid_by": "", "key": "later", "notes": ""})
         self.assertEqual(r.status_code, 200)
         self.assertFalse(SharedCost.objects.exists())
+
+
+class InvoiceParseSzamlazzTests(TestCase):
+    def test_header_without_labels_and_totals_row(self):
+        from .invoice_parse import parse_invoice_text
+        text = ("D\nMinta Bela ev.\n1111Budapest\nPeldautca1.\nAdószám:12345678-1-11\nBank neve:MintaBankZrt.\n"
+                "Bankszámlaszám:\n11111111-22222222\nSZÁMLA\nSorszám:MB-2027-7\nVEVŐ:\nPizza-Lab Kft.\n"
+                "Teljesítésdátuma: 2027.01.15.\nÖsszesen: 100 000 27 000 127 000\nÖsszesen:\n127 000 Ft\n")
+        info = parse_invoice_text(text)
+        self.assertEqual(info["supplier"], "Minta Bela ev.")
+        self.assertEqual(info["number"], "MB-2027-7")
+        self.assertEqual(info["net"], 100000)
+        self.assertEqual(info["gross"], 127000)
+        self.assertEqual(info["date"], datetime.date(2027, 1, 15))

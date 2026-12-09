@@ -50,6 +50,23 @@ def _amount_after(text, labels):
     return None
 
 
+def _totals_row(text):
+    """„Összesen: 600 000 162 000 762 000” típusú sor: nettó + áfa = bruttó.
+    A szóközzel tagolt ezreseket úgy bontja három számra, hogy az összeg stimmeljen."""
+    for m in re.finditer(r"[öo]sszesen\s*:?\s*([\d .,\u00a0]+?)\s*(?:Ft|HUF)?\s*$", text, re.I | re.M):
+        groups = re.findall(r"\d+(?:,\d+)?", m[1])
+        n = len(groups)
+        for i in range(1, n - 1):
+            for j in range(i + 1, n):
+                parts = [groups[:i], groups[i:j], groups[j:]]
+                if any(any(len(g) != 3 or "," in g for g in p[1:]) for p in parts):
+                    continue
+                a, b, c = (_num("".join(p)) for p in parts)
+                if a and c and a + b == c:
+                    return a.quantize(Decimal(1)), c.quantize(Decimal(1))
+    return None, None
+
+
 def parse_invoice_text(text):
     data = {}
     data["date"] = _date_after(text, [r"teljes[ií]t[ée]s(?:\s+(?:d[áa]tuma|kelte|ideje))?",
@@ -61,12 +78,14 @@ def parse_invoice_text(text):
                 data["date"] = datetime.date(int(m[1]), int(m[2]), int(m[3]))
             except ValueError:
                 pass
-    data["net"] = _amount_after(text, [r"nett[óo]\s+(?:[ée]rt[ée]k\s+)?(?:[öo]sszesen|[öo]sszeg)",
+    data["net"], data["gross"] = _totals_row(text)
+    data["net"] = data["net"] or _amount_after(text, [r"nett[óo]\s+(?:[ée]rt[ée]k\s+)?(?:[öo]sszesen|[öo]sszeg)",
                                        r"[öo]sszesen\s+nett[óo]", r"nett[óo]"])
-    data["gross"] = _amount_after(text, [r"fizetend[őo]\s+[öo]sszeg", r"fizetend[őo]",
+    data["gross"] = data["gross"] or _amount_after(text, [r"fizetend[őo]\s+[öo]sszeg", r"fizetend[őo]",
                                          r"brutt[óo]\s+(?:[ée]rt[ée]k\s+)?(?:[öo]sszesen|[öo]sszeg)", r"brutt[óo]"])
-    m = re.search(r"(?:sz[áa]mlasz[áa]m|sz[áa]mla\s+sorsz[áa]ma|sorsz[áa]m)\s*[:.]?\s*([A-Z0-9][A-Z0-9/\-_.]{2,})", text, re.I)
-    data["number"] = m[1] if m else ""
+    m = (re.search(r"(?:sz[áa]mla\s*sorsz[áa]ma|sorsz[áa]m)\s*[:.]?\s*([A-Z0-9][A-Z0-9/\-_.]{2,})", text, re.I)
+         or re.search(r"(?<!bank)(?<!banki)\bsz[áa]mlasz[áa]m\s*[:.]?\s*([A-Z0-9][A-Z0-9/\-_.]{2,})", text, re.I))
+    data["number"] = m[1].rstrip(".") if m else ""
     data["supplier"] = ""
     lines = [l.strip() for l in text.splitlines() if l.strip()]
     for i, line in enumerate(lines):
@@ -79,6 +98,20 @@ def parse_invoice_text(text):
                 data["supplier"] = name[:100]
                 break
     if not data["supplier"]:
-        m = re.search(r"([A-ZÁÉÍÓÖŐÚÜŰ][^\n]{1,80}?\b(?:Kft|Zrt|Nyrt|Bt|Kkt)\.?)", text)
-        data["supplier"] = m[1].strip() if m else ""
+        # nincs "Eladó" felirat: a számla fejlécében, a vevő előtt álló első névszerű sor
+        for line in lines:
+            if re.match(r"(?:vev[őo]|sz[áa]mla\b)", line, re.I):
+                break
+            if len(re.sub(r"[^A-Za-zÁÉÍÓÖŐÚÜŰáéíóöőúüű]", "", line)) < 4 or re.match(r"\d", line):
+                continue
+            if re.match(r"(?:ad[óo]sz[áa]m|bank|c[ií]m|tel|e-?mail|ir[áa]ny[ií]t)", line, re.I):
+                continue
+            data["supplier"] = line[:100]
+            break
+    if not data["supplier"]:
+        own = re.compile(r"pizza-?lab|tenke|sebaj", re.I)
+        for m in re.finditer(r"([A-ZÁÉÍÓÖŐÚÜŰ][^\n]{1,80}?\b(?:Kft|Zrt|Nyrt|Bt|Kkt)\.?)", text):
+            if not own.search(m[1]):
+                data["supplier"] = m[1].strip()
+                break
     return data
