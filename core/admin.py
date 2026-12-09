@@ -270,9 +270,24 @@ class SharedCostForm(forms.ModelForm):
                                               ("Bruttó", info.get("gross"))) if v]
             if extra and "[számlából]" not in (data.get("notes") or ""):
                 data["notes"] = ((data.get("notes") or "") + "\n[számlából] " + "; ".join(map(str, extra))).strip()
+            # hogy a feltöltött fájl ne vesszen el: ami nem olvasható ki, azt pótoljuk és megjelöljük
+            missing = []
+            if not data.get("month"):
+                import datetime as _dt
+                data["month"] = _dt.date.today().replace(day=1)
+                missing.append("hónap")
+            if not data.get("name"):
+                data["name"] = upload.name.rsplit(".", 1)[0][:150]
+                missing.append("megnevezés")
+            if not data.get("amount"):
+                data["amount"] = 0
+                missing.append("összeg")
+            if missing:
+                data["notes"] = ((data.get("notes") or "") + "\n[ELLENŐRIZNI: a számlából nem olvasható: "
+                                 + ", ".join(missing) + "]").strip()
         labels = {"month": "hónap", "name": "megnevezés", "amount": "összeg"}
         for f, label in labels.items():
-            if not data.get(f) and f not in self.errors:
+            if data.get(f) in (None, "") and f not in self.errors:
                 self.add_error(f, f"Kötelező mező ({label}); a számlából nem sikerült kiolvasni." if upload and data.get("autofill")
                                else "Ez a mező kötelező.")
         if data.get("month"):

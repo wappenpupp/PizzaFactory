@@ -286,3 +286,20 @@ class InvoiceParseSzamlazzTests(TestCase):
         self.assertEqual(info["net"], 100000)
         self.assertEqual(info["gross"], 127000)
         self.assertEqual(info["date"], datetime.date(2027, 1, 15))
+
+
+class InvoiceAutofillFallbackTests(TestCase):
+    def test_unreadable_pdf_still_saves_with_file(self):
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        User.objects.create_superuser("admin", "", "pw")
+        self.client.login(username="admin", password="pw")
+        with tempfile.TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=tmp):
+            pdf = SimpleUploadedFile("ures.pdf", _make_pdf(["semmi"]), content_type="application/pdf")
+            r = self.client.post("/admin/core/sharedcost/add/", {"invoice": pdf, "autofill": "on", "month": "", "name": "",
+                                                                  "amount": "", "paid_by": "", "key": "later", "notes": ""})
+            self.assertEqual(r.status_code, 302)
+            cost = SharedCost.objects.get()
+            self.assertTrue(cost.invoice)
+            self.assertIn("ELLENŐRIZNI", cost.notes)
