@@ -1,9 +1,22 @@
 {% extends "core/base.html" %}{% load humanize %}{% block content %}
 <h1>Közös költség elszámolás – {{ month|date:"Y. F" }}</h1>
-<p class="muted">Felosztási kulcs: saját használatú m² aránya. Közös helyiségek: {{ shared_area }} m².
+<p class="muted">m² szerinti kulcs: saját használatú m² aránya. Közös helyiségek: {{ shared_area }} m².
 {% for c, d in split.items %}{{ c }}: {{ d.own }} m² ({% widthratio d.share 1 100 %}%){% if not forloop.last %}, {% endif %}{% endfor %}</p>
-<table><thead><tr><th>Tétel</th><th>Kulcs</th><th class="n">Összesen</th>{% for c in split %}<th class="n">{{ c }}</th>{% endfor %}</tr></thead><tbody>
-{% for l in lines %}<tr><td>{{ l.cost.name }}</td><td>{{ l.cost.get_key_display }}</td><td class="n">{{ l.cost.amount|intcomma }}</td>
-{% for c, v in l.parts.items %}<td class="n">{{ v|intcomma }}</td>{% endfor %}</tr>{% endfor %}
-</tbody><tfoot><tr><td colspan="3">Fizetendő</td>{% for c, v in totals.items %}<td class="n">{{ v|intcomma }}</td>{% endfor %}</tr></tfoot></table>
+<table><thead><tr><th>Tétel</th><th>Ki fizette</th><th>Felosztás</th><th class="n">Összesen</th>{% for c in split %}<th class="n">{{ c }} terhe</th>{% endfor %}</tr></thead><tbody>
+{% for l in lines %}<tr><td>{{ l.cost.name }}</td><td>{{ l.payer|default:"–" }}</td><td>{{ l.cost.get_key_display }}</td><td class="n">{{ l.cost.amount|intcomma }}</td>
+{% for c, v in l.parts.items %}<td class="n">{{ v|intcomma }}</td>{% endfor %}</tr>{% empty %}<tr><td colspan="9" class="muted">Nincs eldöntött tétel ebben a hónapban.</td></tr>{% endfor %}
+</tbody><tfoot><tr><td colspan="4">Terhel összesen</td>{% for c, v in totals.items %}<td class="n">{{ v|intcomma }}</td>{% endfor %}</tr></tfoot></table>
+
+<h2>Egyenleg</h2>
+<table><thead><tr><th>Cég</th><th class="n">Kifizette</th><th class="n">Terheli</th><th class="n">Különbözet</th><th></th></tr></thead><tbody>
+{% for c, b in balance.items %}<tr><td>{{ c }}</td><td class="n">{{ b.paid|intcomma }}</td><td class="n">{{ b.due|intcomma }}</td><td class="n">{{ b.diff|intcomma }}</td>
+<td class="muted">{% if b.diff > 0 %}visszajár neki{% elif b.diff < 0 %}fizetnie kell{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+<p class="muted">Az egyenlegben csak az eldöntött tételek szerepelnek. A „ki fizette” nélküli tételeket senkinél nem számolja kifizetettnek.</p>
+
+<h2>Később eldöntendő</h2>
+{% if pending %}<table><thead><tr><th>Tétel</th><th>Ki fizette</th><th class="n">Összeg</th><th>Megjegyzés</th></tr></thead><tbody>
+{% for p in pending %}<tr><td>{{ p.cost.name }}</td><td>{{ p.payer|default:"–" }}</td><td class="n">{{ p.cost.amount|intcomma }}</td><td>{{ p.cost.notes }}</td></tr>{% endfor %}
+</tbody><tfoot><tr><td colspan="2">Összesen (még nincs felosztva)</td><td class="n">{{ pending_total|intcomma }}</td><td></td></tr></tfoot></table>
+{% else %}<p class="muted">Nincs függő tétel.</p>{% endif %}
 {% endblock %}

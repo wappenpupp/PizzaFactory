@@ -254,13 +254,22 @@ class SharedCost(models.Model):
     """Közös költség a két cég között egy hónapra, felosztási kulccsal."""
 
     class Key(models.TextChoices):
-        AREA = "area", "használt m² arányában"
-        FIXED = "fixed", "fix arány"
+        PIZZALAB = "pizzalab", "Pizza-Lab"
+        SEBAJ = "sebaj", "Sebaj"
+        LATER = "later", "később eldöntendő"
+        AREA = "area", "mindkét cég – m² arányában"
+        FIXED = "fixed", "mindkét cég – fix arány"
+
+    class Payer(models.TextChoices):
+        PIZZALAB = "pizzalab", "Pizza-Lab"
+        SEBAJ = "sebaj", "Sebaj"
 
     month = models.DateField("hónap", help_text="a hónap első napja")
     name = models.CharField("megnevezés", max_length=150, help_text="pl. bérleti díj, villany, víz, gáz")
     amount = models.DecimalField("teljes nettó összeg (Ft)", max_digits=12, decimal_places=0)
-    key = models.CharField("felosztás", max_length=10, choices=Key.choices, default=Key.AREA)
+    paid_by = models.CharField("ki fizette", max_length=10, choices=Payer.choices, blank=True)
+    key = models.CharField("felosztás", max_length=10, choices=Key.choices, default=Key.LATER,
+                           help_text="kit terhel a költség; a „később eldöntendő” tételek külön látszanak az elszámolásban")
     fixed_share_pizzalab = models.DecimalField("Pizza-Lab rész % (fix aránynál)", max_digits=5, decimal_places=2,
                                                null=True, blank=True)
     notes = models.TextField("megjegyzés", blank=True)

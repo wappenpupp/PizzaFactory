@@ -52,22 +52,43 @@ def area_split():
     return {c: {"own": a, "share": a / total_own} for c, a in own.items()}, shared
 
 
+def _company_by_code():
+    return {"pizzalab": Company.objects.filter(short_name="Pizza-Lab").first(),
+            "sebaj": Company.objects.filter(short_name="Sebaj").first()}
+
+
 def shared_cost_split(month):
+    """Havi közös költségek felosztása. Visszaad: sorok, cégenkénti teher, a később
+    eldöntendő tételek, és egyenleg (ki mennyit fizetett ki vs. mennyi terheli)."""
     split, _ = area_split()
-    pizzalab = Company.objects.filter(short_name="Pizza-Lab").first()
+    by_code = _company_by_code()
+    pizzalab = by_code["pizzalab"]
     lines, totals = [], defaultdict(Decimal)
+    paid = {c: Decimal(0) for c in split}
+    pending = []
     for cost in SharedCost.objects.filter(month=month):
+        payer = by_code.get(cost.paid_by)
+        if cost.key == SharedCost.Key.LATER:
+            pending.append({"cost": cost, "payer": payer})
+            continue
+        if payer in paid:
+            paid[payer] += cost.amount
         parts = {}
         for company, data in split.items():
-            if cost.key == SharedCost.Key.FIXED and cost.fixed_share_pizzalab is not None:
+            if cost.key in (SharedCost.Key.PIZZALAB, SharedCost.Key.SEBAJ):
+                share = Decimal(1) if company == by_code[cost.key] else Decimal(0)
+            elif cost.key == SharedCost.Key.FIXED and cost.fixed_share_pizzalab is not None:
                 pct = cost.fixed_share_pizzalab / 100
                 share = pct if company == pizzalab else 1 - pct
             else:
                 share = data["share"]
             parts[company] = (cost.amount * share).quantize(Decimal(1))
             totals[company] += parts[company]
-        lines.append({"cost": cost, "parts": parts})
-    return lines, dict(totals)
+        lines.append({"cost": cost, "parts": parts, "payer": payer})
+    balance = {c: {"paid": paid[c], "due": totals.get(c, Decimal(0)), "diff": paid[c] - totals.get(c, Decimal(0))}
+               for c in split}
+    return {"lines": lines, "totals": dict(totals), "pending": pending,
+            "pending_total": sum((p["cost"].amount for p in pending), Decimal(0)), "balance": balance}
 
 
 def _need_key(item):

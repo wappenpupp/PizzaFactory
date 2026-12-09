@@ -30,16 +30,29 @@ class ReportTests(TestCase):
 
     def test_shared_cost_split_sums_to_total(self):
         month = datetime.date(2027, 1, 1)
-        SharedCost.objects.create(month=month, name="Bérleti díj", amount=1000000)
+        SharedCost.objects.create(month=month, name="Bérleti díj", amount=1000000, key="area")
         SharedCost.objects.create(month=month, name="Internet", amount=10000, key="fixed", fixed_share_pizzalab=50)
-        lines, totals = shared_cost_split(month)
-        self.assertEqual(lines[1]["parts"][self.pl], 5000)
-        self.assertAlmostEqual(float(sum(totals.values())), 1010000, delta=2)
+        r = shared_cost_split(month)
+        self.assertEqual(r["lines"][1]["parts"][self.pl], 5000)
+        self.assertAlmostEqual(float(sum(r["totals"].values())), 1010000, delta=2)
+
+    def test_shared_cost_payer_and_later(self):
+        month = datetime.date(2027, 2, 1)
+        SharedCost.objects.create(month=month, name="Gáz", amount=40000, paid_by="pizzalab", key="sebaj")
+        SharedCost.objects.create(month=month, name="Takarítás", amount=7000, paid_by="sebaj", key="later")
+        r = shared_cost_split(month)
+        self.assertEqual(len(r["lines"]), 1)
+        self.assertEqual(r["lines"][0]["parts"][self.sebaj], 40000)
+        self.assertEqual(r["lines"][0]["parts"][self.pl], 0)
+        self.assertEqual(r["pending_total"], 7000)
+        self.assertEqual(r["balance"][self.pl]["diff"], 40000)
+        self.assertEqual(r["balance"][self.sebaj]["diff"], -40000)
 
     def test_pages_render(self):
         User.objects.create_superuser("admin", "", "pw")
         self.client.login(username="admin", password="pw")
-        SharedCost.objects.create(month=datetime.date(2027, 1, 1), name="Víz", amount=30000)
+        SharedCost.objects.create(month=datetime.date(2027, 1, 1), name="Víz", amount=30000, paid_by="sebaj")
+        SharedCost.objects.create(month=datetime.date(2027, 1, 1), name="Szemét", amount=5000, key="later")
         for url in ["/", "/terv/Sebaj/", "/elszamolas/2027/1/", "/admin/core/product/"]:
             self.assertEqual(self.client.get(url).status_code, 200, url)
 

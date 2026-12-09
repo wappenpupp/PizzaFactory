@@ -236,8 +236,9 @@ class InvestmentAdmin(CompanyScoped):
 @admin.register(m.SharedCost)
 class SharedCostAdmin(CompanyScoped):
     shared_readonly = True
-    list_display = ["month", "name", "amount", "key", "fixed_share_pizzalab"]
-    list_filter = ["month", "key"]
+    list_display = ["month", "name", "amount", "paid_by", "key", "fixed_share_pizzalab"]
+    list_editable = ["paid_by", "key"]
+    list_filter = ["month", "paid_by", "key"]
 
 
 @admin.register(m.MeterReading)
