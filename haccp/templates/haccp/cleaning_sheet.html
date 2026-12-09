@@ -1,0 +1,22 @@
+{% extends "core/base.html" %}{% block title %}Takarítási lap{% endblock %}
+{% block head %}{% include "haccp/_style.html" %}{% endblock %}
+{% block content %}
+<p class="noprint"><a href="{% url 'haccp:dashboard' %}">← HACCP</a></p>
+<h1>Takarítási-fertőtlenítési lap – {{ day|date:"Y. F j., l" }}</h1>
+{% for msg in messages %}<p class="msg">{{ msg }}</p>{% endfor %}
+<div class="bar noprint"><a href="?nap={{ prev|date:'Y-m-d' }}">← előző nap</a> · <a href="?nap={{ next|date:'Y-m-d' }}">következő nap →</a> ·
+<a href="{% url 'haccp:log_list' 'takaritas' %}">havi lista</a> · <a href="#" onclick="window.print();return false">Nyomtatás</a></div>
+<form method="post">{% csrf_token %}
+{% for g in groups %}
+<h2>{{ g.label|capfirst }} <span class="muted">(időszak kezdete: {{ g.start|date:"m.d." }})</span></h2>
+<table><thead><tr><th style="width:2rem">Kész</th><th>Helyiség</th><th>Felület / eszköz</th><th>Módszer, szer</th><th>Cég / terület</th><th class="noprint">Megjegyzés</th></tr></thead><tbody>
+{% for it in g.items %}<tr>
+<td>{% if it.rec %}<span class="ok" title="{{ it.rec.date }} {{ it.rec.recorded_by }}">✔</span>{% else %}<input type="checkbox" name="t{{ it.task.pk }}" value="1">{% endif %}</td>
+<td>{{ it.task.room|default:"–" }}</td><td>{{ it.task.area }}</td><td>{{ it.task.method }}{% if it.task.chemical %}<br><span class="muted">{{ it.task.chemical }}</span>{% endif %}</td>
+<td>{{ it.task.company|default:"közös" }}</td>
+<td class="noprint">{% if it.rec %}<span class="muted">{{ it.rec.date|date:"m.d." }} · {{ it.rec.recorded_by|default:"" }}</span>{% else %}<input type="text" style="width:10rem" name="n{{ it.task.pk }}">{% endif %}</td>
+</tr>{% endfor %}</tbody></table>
+{% empty %}<p class="muted">Nincs takarítási terv. Az adminban vehető fel (HACCP → Takarítási-fertőtlenítési terv).</p>{% endfor %}
+<button class="btn noprint" type="submit">Kipipáltak mentése</button>
+</form>
+{% endblock %}

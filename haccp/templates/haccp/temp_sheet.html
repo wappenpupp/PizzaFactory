@@ -1,0 +1,22 @@
+{% extends "core/base.html" %}{% block title %}Hőmérséklet lap{% endblock %}
+{% block head %}{% include "haccp/_style.html" %}{% endblock %}
+{% block content %}
+<p class="noprint"><a href="{% url 'haccp:dashboard' %}">← HACCP</a></p>
+<h1>Hőmérséklet lap – {{ day|date:"Y. F j., l" }}</h1>
+{% for msg in messages %}<p class="msg">{{ msg }}</p>{% endfor %}
+<div class="bar noprint"><a href="?nap={{ prev|date:'Y-m-d' }}">← előző nap</a> · <a href="?nap={{ next|date:'Y-m-d' }}">következő nap →</a> ·
+<a href="{% url 'haccp:log_list' 'homerseklet' %}">havi lista</a> · <a href="#" onclick="window.print();return false">Nyomtatás</a></div>
+<p class="muted">Írd be a hőmérő által mutatott értéket (tizedesvessző is jó). Ha az érték a határon kívül esik, az intézkedés kötelező (pl. „ajtó zárva, 30 perc múlva újramérve: 3,5 °C”, „áru áttéve a 011-be”).</p>
+<form method="post">{% csrf_token %}
+<table><thead><tr><th>Mérési pont</th><th>Cég / terület</th><th>Határ</th><th>Mai mérések</th><th class="noprint">Új érték °C</th><th class="noprint">Intézkedés (ha kell)</th></tr></thead><tbody>
+{% for r in rows %}<tr>
+<td>{{ r.unit }}</td><td>{{ r.unit.company|default:"közös" }}</td><td>{{ r.unit.limits }}</td>
+<td>{% for x in r.readings %}<span class="{% if x.ok %}ok{% else %}bad{% endif %}">{{ x.time|time:"H:i" }} {{ x.value_c }} °C</span>{% if x.corrective_action %} <span class="muted">({{ x.corrective_action }})</span>{% endif %}<br>{% endfor %}
+{% if r.missing %}<span class="muted">még {{ r.missing }} mérés</span>{% endif %}</td>
+<td class="noprint"><input type="text" inputmode="decimal" name="u{{ r.unit.pk }}" value="{{ r.value }}">{% if r.error %}<br><span class="bad">{{ r.error }}</span>{% endif %}</td>
+<td class="noprint"><input type="text" style="width:14rem" name="a{{ r.unit.pk }}" value="{{ r.action }}"></td>
+</tr>{% empty %}<tr><td colspan="6" class="muted">Nincs mérési pont. Vegyél fel az adminban (HACCP → Mérési pontok).</td></tr>{% endfor %}
+</tbody></table>
+<button class="btn noprint" type="submit">Mentés</button>
+</form>
+{% endblock %}

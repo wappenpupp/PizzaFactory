@@ -1,0 +1,11 @@
+{% extends "core/base.html" %}{% block title %}Új: {{ spec.title }}{% endblock %}
+{% block head %}{% include "haccp/_style.html" %}{% endblock %}
+{% block content %}
+<p>{% if custom %}<a href="{% url 'haccp:custom_list' custom.pk %}">{% else %}<a href="{% url 'haccp:log_list' spec.slug %}">{% endif %}← {{ spec.title }}</a></p>
+<h1>Új bejegyzés: {{ spec.title }}</h1>
+{% if custom.description %}<p class="box">{{ custom.description|linebreaksbr }}</p>{% endif %}
+<form method="post" class="form box">{% csrf_token %}
+{{ form.as_p }}
+<button class="btn" type="submit">Mentés</button>
+</form>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "core/base.html" %}{% block title %}Allergénmátrix – {{ company }}{% endblock %}
+{% block head %}{% include "haccp/_style.html" %}<style>main{max-width:1300px}th.v{writing-mode:vertical-rl;transform:rotate(180deg);font-size:.8rem;white-space:nowrap}td.x{text-align:center}</style>{% endblock %}
+{% block content %}
+<p class="noprint"><a href="{% url 'haccp:dashboard' %}">← HACCP</a></p>
+<h1>Allergénmátrix – {{ company }}</h1>
+<p class="muted">A receptúrák alapanyagaiból számolva (EU 1169/2011, II. melléklet, 14 allergén). Az alapanyagok allergénjeit az adminban az Alapanyagok lapon lehet javítani; a mátrix azonnal frissül. <strong>●</strong> = az alapanyag-törzs szerint, ○ = becsült a receptúra sor nevéből (nincs alapanyaghoz kötve – kösd össze vagy ellenőrizd). Allergénmentes alapanyagnál „-” jelet írj. <a href="#" onclick="window.print();return false" class="noprint">Nyomtatás</a></p>
+<table><thead><tr><th>Csoport</th><th>Receptúra</th><th>Termék</th>{% for n, name in allergens %}<th class="v">{{ n }} {{ name }}</th>{% endfor %}<th>Megjegyzés</th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.recipe.group }}</td><td>{{ r.recipe.name }}</td><td>{{ r.recipe.product|default:"" }}</td>
+{% for f in r.flags %}<td class="x">{% if f == 2 %}<strong>●</strong>{% elif f == 1 %}<span title="becsült: a receptúra sor neve alapján">○</span>{% endif %}</td>{% endfor %}
+<td class="muted">{% if r.unlinked %}{{ r.unlinked }} sor nincs alapanyaghoz kötve{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+{% if no_recipe %}<h2>Termékek receptúra nélkül</h2><p>{% for p in no_recipe %}{{ p }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+{% if no_allergen %}<h2>Alapanyagok allergén-adat nélkül ({{ no_allergen|length }})</h2>
+<p class="muted">Ha valóban allergénmentes, ez rendben van; egyébként töltsd ki az adminban.</p>
+<p>{% for i in no_allergen %}{{ i.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+{% endblock %}

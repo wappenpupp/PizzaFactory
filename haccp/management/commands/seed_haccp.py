@@ -1,0 +1,109 @@
+"""HACCP kiinduló törzsadatok: határértékek, mérési pontok és takarítási-fertőtlenítési terv
+a 2026-12-08-i zónarajz szerint. Csak üres táblát tölt fel, így a felületen
+végzett módosításokat (törlés, átírás) a telepítő nem írja vissza."""
+
+from decimal import Decimal
+
+from django.core.management.base import BaseCommand
+
+from core.models import Company, Room
+from haccp.models import CleaningTask, CriticalLimit, MonitoredUnit
+
+D = Decimal
+
+# (cég: PL/SB/None, helyiség, név, típus, min, max, mérés/nap)
+UNITS = [
+    ("PL", "011", "Hűtőkamra – gombócok, készáru", "chiller", D("0"), D("4"), 2),
+    ("PL", "011", "Fagyasztó – fagyasztott pizza, ravioli", "freezer", None, D("-18"), 2),
+    ("PL", "012", "Hűtő – töltelékek, feltétek", "chiller", D("0"), D("4"), 2),
+    ("SB", "029", "Retarder / hideg kelesztő", "proofer", D("2"), D("8"), 2),
+    ("SB", "015", "Hűtő – vaj, tej, krémek, töltelékek", "chiller", D("0"), D("5"), 2),
+    (None, "028", "Közös konyha hűtő – friss tészta, töltelék", "chiller", D("0"), D("4"), 2),
+    (None, "020", "Alapanyag hűtő – tejtermék, sajt, hús", "chiller", D("0"), D("4"), 2),
+    (None, "021", "Alapanyag fagyasztó", "freezer", None, D("-18"), 2),
+    (None, "025", "Tojás raktár", "chiller", D("5"), D("15"), 1),
+    (None, "019", "Szárazáru raktárak (019–023)", "dry", None, D("25"), 1),
+]
+
+# (típus, név, min, max, max perc)
+LIMITS = [
+    ("heat", "kenyér, pékáru sütése", D("92"), None, None),
+    ("heat", "pizza / taglio elősütése", D("75"), None, None),
+    ("heat", "főzés (szósz, töltelék, krém)", D("75"), None, None),
+    ("heat", "tészta / ravioli blansírozás", D("75"), None, None),
+    ("cool", "visszahűtés sokkolóban", None, D("5"), 90),
+    ("cool", "fagyasztás", None, D("-18"), 240),
+    ("receiving", "hűtött áru (tej, tejtermék, hús)", None, D("5"), None),
+    ("receiving", "friss sajt (mozzarella, ricotta)", None, D("4"), None),
+    ("receiving", "fagyasztott áru", None, D("-18"), None),
+    ("receiving", "tojás", D("5"), D("18"), None),
+    ("receiving", "szárazáru (nincs hőmérséklet-határ)", None, None, None),
+    ("calibration", "hőmérő ±1 °C", None, D("1"), None),
+]
+
+SAN = "tisztítás → öblítés → fertőtlenítés (engedélyezett biocid) → öblítés"
+DET = "élelmiszeripari tisztítószer + fertőtlenítő"
+
+# (cég, helyiség, felület, gyakoriság, módszer)
+TASKS = [
+    # Pizza-Lab
+    ("PL", "016", "Kemence külső, sütőlapát, munkaasztal", "daily", "száraz kefe, majd nedves tisztítás; asztal: " + SAN),
+    ("PL", "016", "Kemence belső tér, hamu / égéstermék", "weekly", "lehűlés után kefézés, porszívózás"),
+    ("PL", "011", "Hűtőkamra padló, kilincs, polcok eleje", "daily", SAN),
+    ("PL", "011", "Hűtőkamra / fagyasztó teljes takarítás (polcok, falak, tömítés)", "monthly", "kiürítés, " + SAN),
+    ("PL", "012", "Hűtő belső tér, tömítés", "weekly", SAN),
+    ("PL", "012", "Sokkoló belső tér, maghőmérő tüske", "shift", "minden használat után; tüske: alkoholos kendő"),
+    # Sebaj
+    ("SB", "015", "Munkaasztalok, gyúródeszkák, kések, kaparók", "daily", SAN),
+    ("SB", "015", "Kemencék külső felülete, sütőlapok, tepsik", "daily", "kefe, nedves tisztítás"),
+    ("SB", "015", "Kemencék belső tere, gőzfejlesztő", "weekly", "gyártói utasítás szerint"),
+    ("SB", "029", "Kelesztő / retarder belső tér, rácsok", "weekly", SAN),
+    ("SB", "029", "Kovász edények, szakajtók, kelesztő kosarak", "daily", "kiszárítás, kefézés; kosarak hetente fagyasztás"),
+    ("SB", "030", "Csomagolóasztal, szeletelőgép", "daily", "szeletelő: szétszedés, " + SAN),
+    ("SB", "030", "Csomagolóanyag-tároló polc", "weekly", "portalanítás"),
+    # közös gyártótér
+    (None, "017", "Dagasztógépek, osztó-gömbölyítő, asztalok", "daily", "allergénváltáskor is; " + SAN),
+    (None, "018", "Dagasztógépek, gombócozó, asztalok, mérlegek", "daily", "allergénváltáskor is; " + SAN),
+    (None, "028", "Tésztagép, ravioligép, főzőüst, munkaasztal", "daily", "szétszedés; " + SAN),
+    (None, "028", "Szagelszívó ernyő, szűrők", "monthly", "zsírtalanítás, szűrő mosogatógépben"),
+    (None, "017", "Padló, lefolyók (017, 018, 028)", "daily", "súrolás, lefolyó fertőtlenítés"),
+    (None, "017", "Falak, ajtók, lámpák, polcok (017, 018, 028)", "weekly", SAN),
+    # közös területek
+    (None, "024", "Áruátvevő padló, mérleg, kocsik", "daily", SAN),
+    (None, "019", "Alapanyag raktárak polcai, padló (019–023)", "weekly", "kiürítés soronként, FIFO ellenőrzés"),
+    (None, "020", "Alapanyag hűtő teljes takarítás", "monthly", "kiürítés, " + SAN),
+    (None, "025", "Tojás raktár, tojásmosó (025, 026)", "daily", SAN),
+    (None, "013", "Mosogató, mosogatógép, csepegtetők", "daily", "gép: gyártói program + vízkőmentesítés hetente"),
+    (None, "033", "Rekeszmosó, rekeszek (032, 033)", "daily", SAN),
+    (None, "027", "Hulladéktároló, edények", "daily", "ürítés, mosás, fertőtlenítés"),
+    (None, "010", "Árukiadó / folyosó padló, ajtók", "daily", "felmosás " + DET),
+    (None, "005", "Öltözők, mosdók, WC-k (005–008)", "daily", "kézmosó: szappan, papírtörlő, fertőtlenítő pótlása"),
+    (None, "009", "Étkező, hűtő, mikró", "daily", DET),
+    (None, "031", "Gépészet, kompresszor rácsok", "quarterly", "portalanítás"),
+    (None, "010", "Rovarháló, rovarcsapda lámpák, ablakok", "monthly", "portalanítás, lap csere szerint"),
+    (None, None, "Nagytakarítás – teljes üzem (falak, mennyezet, lámpatestek)", "yearly", SAN),
+]
+
+
+class Command(BaseCommand):
+    help = "HACCP mérési pontok és takarítási terv feltöltése (csak üres táblába)."
+
+    def handle(self, **opts):
+        companies = {"PL": Company.objects.filter(short_name="Pizza-Lab").first(),
+                     "SB": Company.objects.filter(short_name="Sebaj").first(), None: None}
+        rooms = {r.code: r for r in Room.objects.all()}
+        if not MonitoredUnit.objects.exists():
+            for c, room, name, kind, lo, hi, n in UNITS:
+                MonitoredUnit.objects.create(company=companies[c], room=rooms.get(room), name=name, kind=kind,
+                                             min_c=lo, max_c=hi, checks_per_day=n)
+            self.stdout.write(f"  mérési pont: {len(UNITS)}")
+        if not CriticalLimit.objects.exists():
+            for i, (kind, name, lo, hi, mins) in enumerate(LIMITS):
+                CriticalLimit.objects.create(kind=kind, name=name, min_c=lo, max_c=hi, max_minutes=mins, position=i)
+            self.stdout.write(f"  határérték: {len(LIMITS)}")
+        if not CleaningTask.objects.exists():
+            for i, (c, room, area, freq, method) in enumerate(TASKS):
+                CleaningTask.objects.create(company=companies[c], room=rooms.get(room), area=area, frequency=freq,
+                                            method=method, chemical=DET if "biocid" in method else "", position=i)
+            self.stdout.write(f"  takarítási feladat: {len(TASKS)}")
+        self.stdout.write(self.style.SUCCESS("HACCP alapadatok kész."))

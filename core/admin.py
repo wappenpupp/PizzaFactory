@@ -215,9 +215,9 @@ class CostItemAdmin(CompanyScoped):
 @admin.register(m.Room)
 class RoomAdmin(CompanyScoped):
     shared_readonly = True
-    list_display = ["code", "name", "area_m2", "company"]
-    list_filter = ["company"]
-    list_editable = ["company"]
+    list_display = ["code", "name", "area_m2", "company", "shared_production"]
+    list_filter = ["company", "shared_production"]
+    list_editable = ["company", "shared_production"]
 
 
 @admin.register(m.Equipment)

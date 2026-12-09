@@ -1,0 +1,53 @@
+{% extends "core/base.html" %}{% block title %}HACCP – áttekintés{% endblock %}
+{% block head %}{% include "haccp/_style.html" %}{% endblock %}
+{% block content %}
+<h1>HACCP nyilvántartások</h1>
+{% for msg in messages %}<p class="msg">{{ msg }}</p>{% endfor %}
+<div class="bar noprint">
+  <a class="btn" href="{% url 'haccp:temp_sheet' %}">🌡 Hőmérséklet lap</a>
+  <a class="btn" href="{% url 'haccp:cleaning_sheet' %}">🧽 Takarítási lap</a>
+  <a class="btn light" href="{% url 'haccp:log_new' 'atvetel' %}">+ Áruátvétel</a>
+  <a class="btn light" href="{% url 'haccp:log_new' 'tetel' %}">+ Gyártási tétel</a>
+  <a class="btn light" href="{% url 'haccp:log_new' 'hokezeles' %}">+ Hőkezelés</a>
+  <a class="btn light" href="{% url 'haccp:log_new' 'hutes' %}">+ Hűtés / fagyasztás</a>
+  <a class="btn light" href="{% url 'haccp:log_new' 'elteres' %}">+ Eltérés / panasz</a>
+</div>
+<p class="muted">Állapot: {{ day|date:"Y. F j., l" }} · <a href="?nap={{ day|date:'Y-m-d' }}">frissítés</a>
+{% if open_nc %} · <strong class="bad">{{ open_nc }} nyitott eltérés</strong> (<a href="{% url 'haccp:log_list' 'elteres' %}">megnyitás</a>){% endif %}</p>
+
+<h2>Esedékes feladatok</h2>
+<div class="grid">
+{% for label, scope, rows in scopes %}
+  <div class="box"><h2>{{ label }}</h2>
+  <table><tbody>
+  {% for r in rows %}<tr>
+    <td>{% if r.url == "temp_sheet" or r.url == "cleaning_sheet" %}<a href="{% url 'haccp:'|add:r.url %}">{{ r.title }}</a>{% elif r.url|slice:":7" == "custom:" %}<a href="{% url 'haccp:custom_list' r.url|slice:"7:" %}">{{ r.title }}</a>{% else %}<a href="{% url 'haccp:log_list' r.url %}">{{ r.title }}</a>{% endif %}
+      <br><span class="muted">{{ r.freq }}{% if r.note %} · <span class="bad">{{ r.note }}</span>{% endif %}</span></td>
+    <td class="n">{% if r.done >= r.need %}<span class="ok">✔ {{ r.done }}/{{ r.need }}</span>{% else %}<span class="bad">{{ r.done }}/{{ r.need }}</span>{% endif %}</td>
+  </tr>{% empty %}<tr><td class="muted">Nincs beállított feladat (mérési pont, takarítási terv – lásd Adatok szerkesztése).</td></tr>{% endfor %}
+  </tbody></table></div>
+{% endfor %}
+</div>
+
+{% if expiring %}<h2>Lejáró érvényességek (30 napon belül)</h2>
+<table><tbody>{% for d, kind, who, c in expiring %}<tr><td>{{ d|date:"Y.m.d." }}</td><td>{{ kind }}</td><td>{{ who }}</td><td>{{ c|default:"közös" }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+
+<h2>Összes nyilvántartás</h2>
+<div class="grid">
+{% for group, items in groups.items %}
+  <div class="box"><h2>{{ group }}</h2><table><tbody>
+  {% for it in items %}{% if it.custom %}<tr><td><a href="{% url 'haccp:custom_list' it.custom.pk %}">{{ it.custom.name }}</a><br><span class="muted">{{ it.custom.get_period_display }} · e hónapban {{ it.month_count }}</span></td>
+  <td class="noprint"><a href="{% url 'haccp:custom_new' it.custom.pk %}">+ új</a></td></tr>{% else %}<tr><td><a href="{% url 'haccp:log_list' it.spec.slug %}">{{ it.spec.title }}</a><br><span class="muted">{{ it.spec.frequency }} · e hónapban {{ it.month_count }}</span></td>
+  <td class="noprint"><a href="{% url 'haccp:log_new' it.spec.slug %}">+ új</a></td></tr>{% endif %}{% endfor %}
+  </tbody></table></div>
+{% endfor %}
+  <div class="box"><h2>Allergének</h2><ul>{% for c in companies %}<li><a href="{% url 'haccp:allergens' c.short_name %}">{{ c }} – allergénmátrix</a></li>{% endfor %}</ul>
+  <h2>Beállítások</h2><ul>
+  <li><a href="/admin/haccp/monitoredunit/">Mérési pontok (hűtők, fagyasztók)</a></li>
+  <li><a href="/admin/haccp/cleaningtask/">Takarítási-fertőtlenítési terv</a></li>
+  <li><a href="/admin/haccp/criticallimit/">Határértékek (CCP, átvétel, hőmérő)</a></li>
+  <li><a href="/admin/haccp/customlog/">Új nyilvántartás típus felvétele</a></li>
+  <li><a href="/admin/core/room/">Helyiségek</a> · <a href="/admin/core/product/">Termékek</a></li>
+  <li><a href="{% url 'legal_list' %}?kategoria=food_safety">HACCP szabályzatok (jogi mappa)</a></li></ul></div>
+</div>
+{% endblock %}
