@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin
 from django.db.models import Q
 from django.contrib.auth.admin import UserAdmin
@@ -233,9 +234,57 @@ class InvestmentAdmin(CompanyScoped):
     list_filter = ["company", "group"]
 
 
+class SharedCostForm(forms.ModelForm):
+    autofill = forms.BooleanField(
+        label="Kitöltés a számlából", required=False, initial=True,
+        help_text="Feltöltéskor a PDF számlából magától kitölti az üres mezőket (hónap, megnevezés, nettó összeg, "
+                  "megjegyzésbe a szállító és a számlaszám). Csak szöveges PDF-nél működik, szkennelt képnél nem.")
+
+    class Meta:
+        model = m.SharedCost
+        fields = "__all__"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for f in ("month", "name", "amount"):
+            self.fields[f].required = False
+
+    def clean(self):
+        data = super().clean()
+        upload = self.files.get(self.add_prefix("invoice"))
+        if data.get("autofill") and upload and upload.name.lower().endswith(".pdf"):
+            from .invoice_parse import parse_invoice_text, pdf_text
+            try:
+                info = parse_invoice_text(pdf_text(upload))
+            except Exception:
+                info = {}
+                self.add_error("invoice", "A PDF-ből nem sikerült szöveget kiolvasni, töltsd ki kézzel.")
+            if info.get("date") and not data.get("month"):
+                data["month"] = info["date"].replace(day=1)
+            if not data.get("name") and (info.get("supplier") or info.get("number")):
+                data["name"] = (info.get("supplier") or "Számla")[:150]
+            if not data.get("amount"):
+                data["amount"] = info.get("net") or info.get("gross")
+            extra = [f"{k}: {v}" for k, v in (("Szállító", info.get("supplier")), ("Számlaszám", info.get("number")),
+                                              ("Számla kelte/teljesítés", info.get("date")),
+                                              ("Bruttó", info.get("gross"))) if v]
+            if extra and "[számlából]" not in (data.get("notes") or ""):
+                data["notes"] = ((data.get("notes") or "") + "\n[számlából] " + "; ".join(map(str, extra))).strip()
+        labels = {"month": "hónap", "name": "megnevezés", "amount": "összeg"}
+        for f, label in labels.items():
+            if not data.get(f) and f not in self.errors:
+                self.add_error(f, f"Kötelező mező ({label}); a számlából nem sikerült kiolvasni." if upload and data.get("autofill")
+                               else "Ez a mező kötelező.")
+        if data.get("month"):
+            data["month"] = data["month"].replace(day=1)
+        return data
+
+
 @admin.register(m.SharedCost)
 class SharedCostAdmin(CompanyScoped):
+    form = SharedCostForm
     shared_readonly = True
+    fields = ["invoice", "autofill", "month", "name", "amount", "paid_by", "key", "fixed_share_pizzalab", "notes"]
     list_display = ["month", "name", "amount", "paid_by", "key", "fixed_share_pizzalab", "invoice_link"]
     list_editable = ["paid_by", "key"]
     list_filter = ["month", "paid_by", "key"]

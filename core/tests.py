@@ -217,3 +217,58 @@ class PizzaLabImportTests(TestCase):
         self.assertEqual(recipe.allergens, "1, 7")
         self.assertEqual(recipe.product.channel_prices.get(channel__name="Zsigmond Terasz").net_price, Decimal("3000.00"))
         self.assertEqual(Recipe.objects.filter(name="Margherita").count(), 1)
+
+
+def _make_pdf(lines):
+    import io
+    from reportlab.pdfgen import canvas
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf)
+    y = 800
+    for line in lines:
+        c.drawString(50, y, line)
+        y -= 18
+    c.save()
+    return buf.getvalue()
+
+
+class InvoiceAutofillTests(TestCase):
+    LINES = ["SZAMLA", "Elado: Pelda Energia Kft.", "Vevo: Pizza-Lab Kft", "Szamlaszam: PE-2027/00123",
+             "Szamla kelte: 2027.02.03", "Teljesites datuma: 2027.01.31", "Netto osszesen: 123 456 Ft",
+             "AFA 27%: 33 333 Ft", "Fizetendo osszeg: 156 789 Ft"]
+
+    def test_parse(self):
+        import io
+        from .invoice_parse import parse_invoice_text, pdf_text
+        info = parse_invoice_text(pdf_text(io.BytesIO(_make_pdf(self.LINES))))
+        self.assertEqual(info["date"], datetime.date(2027, 1, 31))
+        self.assertEqual(info["net"], 123456)
+        self.assertEqual(info["gross"], 156789)
+        self.assertEqual(info["number"], "PE-2027/00123")
+        self.assertEqual(info["supplier"], "Pelda Energia Kft.")
+
+    def test_admin_upload_fills_fields(self):
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        User.objects.create_superuser("admin", "", "pw")
+        self.client.login(username="admin", password="pw")
+        with tempfile.TemporaryDirectory() as tmp, override_settings(MEDIA_ROOT=tmp):
+            pdf = SimpleUploadedFile("villany.pdf", _make_pdf(self.LINES), content_type="application/pdf")
+            r = self.client.post("/admin/core/sharedcost/add/", {
+                "invoice": pdf, "autofill": "on", "month": "", "name": "", "amount": "",
+                "paid_by": "pizzalab", "key": "later", "fixed_share_pizzalab": "", "notes": ""})
+            self.assertEqual(r.status_code, 302, r.content[:3000])
+            cost = SharedCost.objects.get()
+            self.assertEqual(cost.month, datetime.date(2027, 1, 1))
+            self.assertEqual(cost.name, "Pelda Energia Kft.")
+            self.assertEqual(cost.amount, 123456)
+            self.assertIn("PE-2027/00123", cost.notes)
+
+    def test_admin_without_pdf_requires_fields(self):
+        User.objects.create_superuser("admin", "", "pw")
+        self.client.login(username="admin", password="pw")
+        r = self.client.post("/admin/core/sharedcost/add/", {"autofill": "on", "month": "", "name": "", "amount": "",
+                                                              "paid_by": "", "key": "later", "notes": ""})
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(SharedCost.objects.exists())
