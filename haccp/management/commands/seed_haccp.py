@@ -1,5 +1,5 @@
 """HACCP kiinduló törzsadatok: határértékek, mérési pontok és takarítási-fertőtlenítési terv
-a 2026-12-08-i zónarajz szerint. Csak üres táblát tölt fel, így a felületen
+a 2026-12-08-i zónarajz és a 2026-12-15-i helyiségnevek szerint. Csak üres táblát tölt fel, így a felületen
 végzett módosításokat (törlés, átírás) a telepítő nem írja vissza."""
 
 from decimal import Decimal
@@ -15,14 +15,14 @@ D = Decimal
 UNITS = [
     ("PL", "011", "Hűtőkamra – gombócok, készáru", "chiller", D("0"), D("4"), 2),
     ("PL", "011", "Fagyasztó – fagyasztott pizza, ravioli", "freezer", None, D("-18"), 2),
-    ("PL", "012", "Hűtő – töltelékek, feltétek", "chiller", D("0"), D("4"), 2),
+    ("PL", "012", "Hűtőkamra – tészta érlelés", "chiller", D("0"), D("4"), 2),
     ("SB", "029", "Retarder / hideg kelesztő", "proofer", D("2"), D("8"), 2),
     ("SB", "015", "Hűtő – vaj, tej, krémek, töltelékek", "chiller", D("0"), D("5"), 2),
-    (None, "028", "Közös konyha hűtő – friss tészta, töltelék", "chiller", D("0"), D("4"), 2),
+    (None, "028", "Pizza előkészítő hűtő", "chiller", D("0"), D("4"), 2),
     (None, "020", "Alapanyag hűtő – tejtermék, sajt, hús", "chiller", D("0"), D("4"), 2),
-    (None, "021", "Alapanyag fagyasztó", "freezer", None, D("-18"), 2),
-    (None, "025", "Tojás raktár", "chiller", D("5"), D("15"), 1),
-    (None, "019", "Szárazáru raktárak (019–023)", "dry", None, D("25"), 1),
+    (None, None, "Alapanyag fagyasztó (új helye kijelölendő)", "freezer", None, D("-18"), 2),
+    (None, None, "Tojás tárolás (új helye kijelölendő)", "chiller", D("5"), D("15"), 1),
+    (None, "019", "Szárazáru raktárak (019, 022, 023)", "dry", None, D("25"), 1),
 ]
 
 # (típus, név, min, max, max perc)
@@ -70,12 +70,14 @@ TASKS = [
     (None, "017", "Falak, ajtók, lámpák, polcok (017, 018, 028)", "weekly", SAN),
     # közös területek
     (None, "024", "Áruátvevő padló, mérleg, kocsik", "daily", SAN),
-    (None, "019", "Alapanyag raktárak polcai, padló (019–023)", "weekly", "kiürítés soronként, FIFO ellenőrzés"),
+    (None, "019", "Alapanyag raktárak polcai, padló (019, 022, 023)", "weekly", "kiürítés soronként, FIFO ellenőrzés"),
     (None, "020", "Alapanyag hűtő teljes takarítás", "monthly", "kiürítés, " + SAN),
-    (None, "025", "Tojás raktár, tojásmosó (025, 026)", "daily", SAN),
+    (None, "025", "Zöldség előkészítő: asztal, mosogató, vágódeszkák", "daily", SAN),
+    (None, "026", "Hús előkészítő: asztal, eszközök, hűtő (nyers hús után azonnal)", "daily", SAN),
+    (None, "021", "Leveles műhely: laminálógép, munkaasztal", "daily", SAN),
     (None, "013", "Mosogató, mosogatógép, csepegtetők", "daily", "gép: gyártói program + vízkőmentesítés hetente"),
     (None, "033", "Rekeszmosó, rekeszek (032, 033)", "daily", SAN),
-    (None, "027", "Hulladéktároló, edények", "daily", "ürítés, mosás, fertőtlenítés"),
+    (None, None, "Hulladéktároló, edények (új helye kijelölendő)", "daily", "ürítés, mosás, fertőtlenítés"),
     (None, "010", "Árukiadó / folyosó padló, ajtók", "daily", "felmosás " + DET),
     (None, "005", "Öltözők, mosdók, WC-k (005–008)", "daily", "kézmosó: szappan, papírtörlő, fertőtlenítő pótlása"),
     (None, "009", "Étkező, hűtő, mikró", "daily", DET),
