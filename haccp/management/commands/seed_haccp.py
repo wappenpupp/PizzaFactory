@@ -77,7 +77,7 @@ TASKS = [
     (None, "021", "Leveles műhely: laminálógép, munkaasztal", "daily", SAN),
     (None, "013", "Mosogató, mosogatógép, csepegtetők", "daily", "gép: gyártói program + vízkőmentesítés hetente"),
     (None, "033", "Rekeszmosó, rekeszek (032, 033)", "daily", SAN),
-    (None, None, "Hulladéktároló, edények (új helye kijelölendő)", "daily", "ürítés, mosás, fertőtlenítés"),
+    (None, None, "Hulladéktároló (épületen kívül, a 028 mögött), edények", "daily", "ürítés, mosás, fertőtlenítés"),
     (None, "010", "Árukiadó / folyosó padló, ajtók", "daily", "felmosás " + DET),
     (None, "005", "Öltözők, mosdók, WC-k (005–008)", "daily", "kézmosó: szappan, papírtörlő, fertőtlenítő pótlása"),
     (None, "009", "Étkező, hűtő, mikró", "daily", DET),

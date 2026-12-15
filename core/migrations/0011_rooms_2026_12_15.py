@@ -25,7 +25,7 @@ UNITS = [
 ]
 TASKS = [
     ("Tojás raktár, tojásmosó (025, 026)", "Zöldség előkészítő: asztal, mosogató, vágódeszkák", "025"),
-    ("Hulladéktároló, edények", "Hulladéktároló, edények (új helye kijelölendő)", None),
+    ("Hulladéktároló, edények", "Hulladéktároló (épületen kívül, a 028 mögött), edények", None),
     ("Alapanyag raktárak polcai, padló (019–023)", "Alapanyag raktárak polcai, padló (019, 022, 023)", "keep"),
 ]
 NEW_TASKS = [("026", "Hús előkészítő: asztal, eszközök, hűtő (nyers hús után azonnal)"),
