@@ -1,6 +1,7 @@
 """Helyiségek a 2026-12-15-i alaprajz szerint (Gábor):
 012 hűtőkamra (tészta érlelés), 015 sütés, 017/018 előkészítő műhely, 021 leveles műhely,
 025 zöldség előkészítő, 026 hús előkészítő, 028 pizza előkészítő; a 027 a 026 része lett.
+Sokkoló a 028-ban; fagyasztóláda: alapanyag a 023-ban, késztermék a 011-ben.
 A beosztás (cég, közös gyártótér) nem változik. A HACCP kiinduló adatai közül csak a
 seedben szereplő, változatlan nevű tételeket írja át; a felületen átírtakat nem bántja."""
 
@@ -19,13 +20,16 @@ DET = "élelmiszeripari tisztítószer + fertőtlenítő"
 UNITS = [
     ("Hűtő – töltelékek, feltétek", "Hűtőkamra – tészta érlelés", "keep"),
     ("Közös konyha hűtő – friss tészta, töltelék", "Pizza előkészítő hűtő", "keep"),
-    ("Alapanyag fagyasztó", "Alapanyag fagyasztó (új helye kijelölendő)", None),
+    ("Alapanyag fagyasztó", "Alapanyag fagyasztóláda", "023"),
+    ("Fagyasztó – fagyasztott pizza, ravioli", "Fagyasztóláda – fagyasztott pizza, ravioli", "keep"),
     ("Tojás raktár", "Tojás tárolás (alapanyag raktárban)", None),
     ("Szárazáru raktárak (019–023)", "Szárazáru raktárak (019, 022, 023)", "keep"),
 ]
 TASKS = [
     ("Tojás raktár, tojásmosó (025, 026)", "Zöldség előkészítő: asztal, mosogató, vágódeszkák", "025"),
     ("Hulladéktároló, edények", "Hulladéktároló (épületen kívül, a 028 mögött), edények", None),
+    ("Sokkoló belső tér, maghőmérő tüske", "Sokkoló belső tér, maghőmérő tüske", "028"),
+    ("Hűtőkamra / fagyasztó teljes takarítás (polcok, falak, tömítés)", "Hűtőkamra / fagyasztóláda teljes takarítás (polcok, falak, tömítés)", "keep"),
     ("Alapanyag raktárak polcai, padló (019–023)", "Alapanyag raktárak polcai, padló (019, 022, 023)", "keep"),
 ]
 NEW_TASKS = [("026", "Hús előkészítő: asztal, eszközök, hűtő (nyers hús után azonnal)"),

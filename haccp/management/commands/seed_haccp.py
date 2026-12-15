@@ -14,13 +14,13 @@ D = Decimal
 # (cég: PL/SB/None, helyiség, név, típus, min, max, mérés/nap)
 UNITS = [
     ("PL", "011", "Hűtőkamra – gombócok, készáru", "chiller", D("0"), D("4"), 2),
-    ("PL", "011", "Fagyasztó – fagyasztott pizza, ravioli", "freezer", None, D("-18"), 2),
+    ("PL", "011", "Fagyasztóláda – fagyasztott pizza, ravioli", "freezer", None, D("-18"), 2),
     ("PL", "012", "Hűtőkamra – tészta érlelés", "chiller", D("0"), D("4"), 2),
     ("SB", "029", "Retarder / hideg kelesztő", "proofer", D("2"), D("8"), 2),
     ("SB", "015", "Hűtő – vaj, tej, krémek, töltelékek", "chiller", D("0"), D("5"), 2),
     (None, "028", "Pizza előkészítő hűtő", "chiller", D("0"), D("4"), 2),
     (None, "020", "Alapanyag hűtő – tejtermék, sajt, hús", "chiller", D("0"), D("4"), 2),
-    (None, None, "Alapanyag fagyasztó (új helye kijelölendő)", "freezer", None, D("-18"), 2),
+    (None, "023", "Alapanyag fagyasztóláda", "freezer", None, D("-18"), 2),
     (None, None, "Tojás tárolás (alapanyag raktárban)", "chiller", D("5"), D("15"), 1),
     (None, "019", "Szárazáru raktárak (019, 022, 023)", "dry", None, D("25"), 1),
 ]
@@ -50,9 +50,9 @@ TASKS = [
     ("PL", "016", "Kemence külső, sütőlapát, munkaasztal", "daily", "száraz kefe, majd nedves tisztítás; asztal: " + SAN),
     ("PL", "016", "Kemence belső tér, hamu / égéstermék", "weekly", "lehűlés után kefézés, porszívózás"),
     ("PL", "011", "Hűtőkamra padló, kilincs, polcok eleje", "daily", SAN),
-    ("PL", "011", "Hűtőkamra / fagyasztó teljes takarítás (polcok, falak, tömítés)", "monthly", "kiürítés, " + SAN),
+    ("PL", "011", "Hűtőkamra / fagyasztóláda teljes takarítás (polcok, falak, tömítés)", "monthly", "kiürítés, " + SAN),
     ("PL", "012", "Hűtő belső tér, tömítés", "weekly", SAN),
-    ("PL", "012", "Sokkoló belső tér, maghőmérő tüske", "shift", "minden használat után; tüske: alkoholos kendő"),
+    ("PL", "028", "Sokkoló belső tér, maghőmérő tüske", "shift", "minden használat után; tüske: alkoholos kendő"),
     # Sebaj
     ("SB", "015", "Munkaasztalok, gyúródeszkák, kések, kaparók", "daily", SAN),
     ("SB", "015", "Kemencék külső felülete, sütőlapok, tepsik", "daily", "kefe, nedves tisztítás"),
