@@ -20,7 +20,7 @@ UNITS = [
     ("Hűtő – töltelékek, feltétek", "Hűtőkamra – tészta érlelés", "keep"),
     ("Közös konyha hűtő – friss tészta, töltelék", "Pizza előkészítő hűtő", "keep"),
     ("Alapanyag fagyasztó", "Alapanyag fagyasztó (új helye kijelölendő)", None),
-    ("Tojás raktár", "Tojás tárolás (új helye kijelölendő)", None),
+    ("Tojás raktár", "Tojás tárolás (alapanyag raktárban)", None),
     ("Szárazáru raktárak (019–023)", "Szárazáru raktárak (019, 022, 023)", "keep"),
 ]
 TASKS = [

@@ -21,7 +21,7 @@ UNITS = [
     (None, "028", "Pizza előkészítő hűtő", "chiller", D("0"), D("4"), 2),
     (None, "020", "Alapanyag hűtő – tejtermék, sajt, hús", "chiller", D("0"), D("4"), 2),
     (None, None, "Alapanyag fagyasztó (új helye kijelölendő)", "freezer", None, D("-18"), 2),
-    (None, None, "Tojás tárolás (új helye kijelölendő)", "chiller", D("5"), D("15"), 1),
+    (None, None, "Tojás tárolás (alapanyag raktárban)", "chiller", D("5"), D("15"), 1),
     (None, "019", "Szárazáru raktárak (019, 022, 023)", "dry", None, D("25"), 1),
 ]
 
