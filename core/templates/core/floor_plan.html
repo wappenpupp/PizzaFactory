@@ -1,0 +1,27 @@
+{% extends "core/base.html" %}{% block content %}
+<h1>Jogi mappa</h1>
+{% include "core/_legal_tabs.html" %}
+<h2>Helyiségbeosztás – legújabb alaprajz</h2>
+<p class="muted">Mindig a legújabb változat látszik (a dokumentum kelte, azonos keltnél a feltöltés ideje szerint).
+Új változat: <a href="/admin/core/legaldocument/add/?category=floor_plan">+ feltöltés</a>, kategória: „helyiségbeosztás, alaprajz”. Állandó link a legújabbra:
+<a href="{% url 'floor_plan_latest' %}" target="_blank" rel="noopener">/jogi/helyisegbeosztas/legujabb/</a></p>
+{% if latest %}
+<p><strong>{{ latest.title }}</strong>{% if latest.document_date %} · {{ latest.document_date|date:"Y.m.d." }}{% endif %}
+ · <a href="{% url 'legal_file' latest.pk %}" target="_blank" rel="noopener">Megnyitás</a>
+ · <a href="{% url 'legal_file' latest.pk %}?letoltes=1">Letöltés</a>
+ · <a href="/admin/core/legaldocument/{{ latest.pk }}/change/">Szerkesztés</a>
+{% if latest.notes %}<br><span class="muted">{{ latest.notes }}</span>{% endif %}</p>
+{% if is_pdf %}<iframe src="{% url 'legal_file' latest.pk %}" style="width:100%;height:75vh;border:1px solid #ccc" title="{{ latest.title }}"></iframe>
+{% else %}<p><img src="{% url 'legal_file' latest.pk %}" alt="{{ latest.title }}" style="max-width:100%;border:1px solid #ccc"></p>{% endif %}
+{% else %}<p class="muted">Még nincs feltöltött alaprajz.</p>{% endif %}
+
+<h2>Helyiségek (a CRM aktuális adatai)</h2>
+<table><thead><tr><th>Jel</th><th>Funkció</th><th>m²</th><th>Használó</th></tr></thead><tbody>
+{% for r in rooms %}<tr><td>{{ r.code }}</td><td>{{ r.name }}</td><td>{{ r.area_m2 }}</td>
+<td>{% if r.company %}{{ r.company }}{% elif r.shared_production %}közös gyártótér{% else %}közös{% endif %}</td></tr>
+{% endfor %}<tr><td></td><td><strong>Összesen</strong></td><td><strong>{{ total }}</strong></td><td></td></tr></tbody></table>
+
+{% if older %}<h2>Korábbi változatok</h2><ul>
+{% for d in older %}<li><a href="{% url 'legal_file' d.pk %}" target="_blank" rel="noopener">{{ d.title }}</a>
+ – {{ d.document_date|date:"Y.m.d."|default:"" }} (feltöltve {{ d.uploaded_at|date:"Y.m.d." }})</li>{% endfor %}</ul>{% endif %}
+{% endblock %}

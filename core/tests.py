@@ -176,6 +176,26 @@ class LegalFolderTests(TestCase):
         self.assertNotIn("bérleti", html)
         self.assertEqual(self.client.get("/admin/core/legaldocument/add/").status_code, 200)
 
+    def test_floor_plan_tab_shows_latest(self):
+        import datetime
+
+        from django.core.files.base import ContentFile
+
+        from .models import LegalDocument
+        old = LegalDocument(title="Alaprajz 12-08", category="floor_plan", document_date=datetime.date(2026, 12, 8))
+        old.file.save("alaprajz_old.pdf", ContentFile(b"%PDF-1.4 old"))
+        new = LegalDocument(title="Alaprajz 12-15", category="floor_plan", document_date=datetime.date(2026, 12, 15))
+        new.file.save("alaprajz_new.pdf", ContentFile(b"%PDF-1.4 new"))
+        self.client.login(username="gergo", password="pw")
+        html = self.client.get("/jogi/helyisegbeosztas/").content.decode()
+        self.assertIn(f'<iframe src="/jogi/{new.pk}/"', html)
+        self.assertIn("Korábbi változatok", html)
+        self.assertIn("Hús előkészítő", html)  # a CRM helyiséglistája
+        self.assertNotIn("Alaprajz 12-15", self.client.get("/jogi/").content.decode())
+        r = self.client.get("/jogi/helyisegbeosztas/legujabb/")
+        self.assertRedirects(r, f"/jogi/{new.pk}/", fetch_redirect_response=False)
+        self.assertEqual(self.client.get(f"/jogi/{new.pk}/").headers["X-Frame-Options"], "SAMEORIGIN")
+
     def test_files_not_under_static(self):
         self.assertFalse(self.shared.file.url.startswith("/static/"))
 

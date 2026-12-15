@@ -10,4 +10,6 @@ urlpatterns = [
     path("szamla/<int:pk>/", views.shared_cost_invoice, name="shared_cost_invoice"),
     path("jogi/", views.legal_list, name="legal_list"),
     path("jogi/<int:pk>/", views.legal_file, name="legal_file"),
+    path("jogi/helyisegbeosztas/", views.floor_plan, name="floor_plan"),
+    path("jogi/helyisegbeosztas/legujabb/", views.floor_plan_latest, name="floor_plan_latest"),
 ]

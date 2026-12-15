@@ -495,6 +495,7 @@ class LegalDocument(models.Model):
         PROPERTY = "property", "ingatlan (tulajdoni lap, bérlet)"
         CORPORATE = "corporate", "cégügyek"
         FOOD_SAFETY = "food_safety", "élelmiszerbiztonság, HACCP"
+        FLOOR_PLAN = "floor_plan", "helyiségbeosztás, alaprajz"
         OTHER = "other", "egyéb"
 
     company = models.ForeignKey(Company, on_delete=models.PROTECT, null=True, blank=True, related_name="legal_documents",
