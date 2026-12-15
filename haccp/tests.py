@@ -27,6 +27,8 @@ class HaccpTests(TestCase):
         self.assertEqual(z["016"], ("Pizza-Lab", False))
         self.assertEqual(z["028"], (None, True))
         self.assertEqual(z["017"], (None, True))
+        self.assertEqual(z["011"], (None, False))
+        self.assertEqual(z["030"], (None, True))
 
     def test_all_pages_render(self):
         self.client.force_login(self.boss)
@@ -52,11 +54,15 @@ class HaccpTests(TestCase):
         self.assertEqual(rd.company, self.sebaj)
 
     def test_scoping(self):
+        from core.models import Room
+        m.MonitoredUnit.objects.create(company=self.pl, room=Room.objects.get(code="016"), name="Kemence melletti hűtő",
+                                       kind="chiller", max_c=4)
         self.client.force_login(self.gergo)
         page = self.client.get("/haccp/homerseklet/").content.decode()
         self.assertIn("Retarder", page)  # Sebaj
         self.assertIn("Alapanyag hűtő", page)  # közös
-        self.assertNotIn("gombócok", page)  # Pizza-Lab
+        self.assertIn("gombócok", page)  # 011: 2026-12-15 óta közös tárolás
+        self.assertNotIn("Kemence melletti", page)  # Pizza-Lab
         self.assertEqual(self.client.get("/haccp/allergenek/Pizza-Lab/").status_code, 404)
 
     def test_cleaning_sheet_marks_done(self):

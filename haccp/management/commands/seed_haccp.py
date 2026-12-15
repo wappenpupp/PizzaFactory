@@ -13,9 +13,9 @@ D = Decimal
 
 # (cég: PL/SB/None, helyiség, név, típus, min, max, mérés/nap)
 UNITS = [
-    ("PL", "011", "Hűtőkamra – gombócok, készáru", "chiller", D("0"), D("4"), 2),
-    ("PL", "011", "Fagyasztóláda – fagyasztott pizza, ravioli", "freezer", None, D("-18"), 2),
-    ("PL", "012", "Hűtőkamra – tészta érlelés", "chiller", D("0"), D("4"), 2),
+    (None, "011", "Hűtőkamra – gombócok, készáru", "chiller", D("0"), D("4"), 2),
+    (None, "011", "Fagyasztóláda – fagyasztott pizza, ravioli", "freezer", None, D("-18"), 2),
+    (None, "012", "Hűtőkamra – tészta érlelés", "chiller", D("0"), D("4"), 2),
     ("SB", "029", "Retarder / hideg kelesztő", "proofer", D("2"), D("8"), 2),
     ("SB", "015", "Hűtő – vaj, tej, krémek, töltelékek", "chiller", D("0"), D("5"), 2),
     (None, "028", "Pizza előkészítő hűtő", "chiller", D("0"), D("4"), 2),
@@ -46,21 +46,21 @@ DET = "élelmiszeripari tisztítószer + fertőtlenítő"
 
 # (cég, helyiség, felület, gyakoriság, módszer)
 TASKS = [
-    # Pizza-Lab
+    # közös tárolás (011, 012), sokkoló (028)
     ("PL", "016", "Kemence külső, sütőlapát, munkaasztal", "daily", "száraz kefe, majd nedves tisztítás; asztal: " + SAN),
     ("PL", "016", "Kemence belső tér, hamu / égéstermék", "weekly", "lehűlés után kefézés, porszívózás"),
-    ("PL", "011", "Hűtőkamra padló, kilincs, polcok eleje", "daily", SAN),
-    ("PL", "011", "Hűtőkamra / fagyasztóláda teljes takarítás (polcok, falak, tömítés)", "monthly", "kiürítés, " + SAN),
-    ("PL", "012", "Hűtő belső tér, tömítés", "weekly", SAN),
-    ("PL", "028", "Sokkoló belső tér, maghőmérő tüske", "shift", "minden használat után; tüske: alkoholos kendő"),
+    (None, "011", "Hűtőkamra padló, kilincs, polcok eleje", "daily", SAN),
+    (None, "011", "Hűtőkamra / fagyasztóláda teljes takarítás (polcok, falak, tömítés)", "monthly", "kiürítés, " + SAN),
+    (None, "012", "Hűtő belső tér, tömítés", "weekly", SAN),
+    (None, "028", "Sokkoló belső tér, maghőmérő tüske", "shift", "minden használat után; tüske: alkoholos kendő"),
     # Sebaj
     ("SB", "015", "Munkaasztalok, gyúródeszkák, kések, kaparók", "daily", SAN),
     ("SB", "015", "Kemencék külső felülete, sütőlapok, tepsik", "daily", "kefe, nedves tisztítás"),
     ("SB", "015", "Kemencék belső tere, gőzfejlesztő", "weekly", "gyártói utasítás szerint"),
     ("SB", "029", "Kelesztő / retarder belső tér, rácsok", "weekly", SAN),
     ("SB", "029", "Kovász edények, szakajtók, kelesztő kosarak", "daily", "kiszárítás, kefézés; kosarak hetente fagyasztás"),
-    ("SB", "030", "Csomagolóasztal, szeletelőgép", "daily", "szeletelő: szétszedés, " + SAN),
-    ("SB", "030", "Csomagolóanyag-tároló polc", "weekly", "portalanítás"),
+    (None, "030", "Csomagolóasztal, szeletelőgép", "daily", "szeletelő: szétszedés, " + SAN),
+    (None, "030", "Csomagolóanyag-tároló polc", "weekly", "portalanítás"),
     # közös gyártótér
     (None, "017", "Dagasztógépek, osztó-gömbölyítő, asztalok", "daily", "allergénváltáskor is; " + SAN),
     (None, "018", "Dagasztógépek, gombócozó, asztalok, mérlegek", "daily", "allergénváltáskor is; " + SAN),

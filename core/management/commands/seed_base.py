@@ -11,13 +11,13 @@ from core.models import Company, Room, SalesChannel
 # Pizza-Lab 011, 012, 016 · Sebaj 015, 029, 030 · közös gyártótér 017, 018, 028
 # (KG) · minden más közös. A beosztást a 0010-es adatmigráció állította át;
 # a seed csak új adatbázisnál írja be, a felületen átírható.
-# 2026-12-15: új helyiségnevek, a 027 a 026 része (0011-es migráció).
+# 2026-12-15: új helyiségnevek, a 027 a 026 része; 011, 012 közös tárolás, 030 közös gyártótér (0011).
 ROOMS = [
     ("001", "Iroda", "19.57", None), ("002", "Előtér", "5.03", None), ("003", "Előtér", "7.46", None),
     ("004", "Közlekedő", "5.50", None), ("005", "Férfi öltöző", "5.40", None), ("006", "Férfi mosdó", "5.51", None),
     ("007", "Női öltöző", "5.08", None), ("008", "Női mosdó", "5.33", None), ("009", "Étkező", "7.20", None),
-    ("010", "Árukiadó / folyosó", "32.81", None), ("011", "Készáru raktár (hűtőkamra)", "20.13", "PL"),
-    ("012", "Hűtőkamra (tészta érlelés)", "6.39", "PL"), ("013", "Mosogató", "4.70", None), ("014", "Mosószer raktár", "2.67", None),
+    ("010", "Árukiadó / folyosó", "32.81", None), ("011", "Készáru raktár (hűtőkamra)", "20.13", None),
+    ("012", "Hűtőkamra (tészta érlelés)", "6.39", None), ("013", "Mosogató", "4.70", None), ("014", "Mosószer raktár", "2.67", None),
     ("015", "Sütés", "18.11", "SB"), ("016", "Kemence (Pizza-Lab)", "11.76", "PL"),
     ("017", "Előkészítő műhely", "17.77", "KG"), ("018", "Előkészítő műhely", "18.90", "KG"),
     ("019", "Alapanyag raktár 1", "5.26", None), ("020", "Alapanyag raktár 2", "15.18", None),
@@ -25,7 +25,7 @@ ROOMS = [
     ("023", "Alapanyag raktár 5", "4.80", None), ("024", "Áruátvevő", "20.71", None), ("025", "Zöldség előkészítő", "2.72", None),
     ("026", "Hús előkészítő", "5.07", None),  # a 027 (2,20 m²) összevonva
     ("028", "Pizza előkészítő", "23.12", "KG"),
-    ("029", "Kelesztő + sütő", "21.88", "SB"), ("030", "Csomagoló", "12.88", "SB"), ("031", "Gépészeti helyiség", "6.58", None),
+    ("029", "Kelesztő + sütő", "21.88", "SB"), ("030", "Csomagoló", "12.88", "KG"), ("031", "Gépészeti helyiség", "6.58", None),
     ("032", "Rekesz tároló", "4.77", None), ("033", "Rekeszmosó", "6.67", None),
 ]
 
