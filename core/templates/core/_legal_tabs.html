@@ -1,0 +1,2 @@
+<p class="tabs">{% if tab == "docs" %}<strong>Dokumentumok</strong>{% else %}<a href="{% url 'legal_list' %}">Dokumentumok</a>{% endif %}
+ · {% if tab == "floor_plan" %}<strong>Helyiségbeosztás</strong>{% else %}<a href="{% url 'floor_plan' %}">Helyiségbeosztás</a>{% endif %}</p>

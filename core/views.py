@@ -4,12 +4,13 @@ from django.contrib.staticfiles import finders
 
 from django.contrib.auth.decorators import login_required
 from django.http import FileResponse, Http404
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from . import reports
 from django.db.models import Q
 
-from .models import Company, LegalDocument, Order, SharedCost, user_company
+from .models import Company, LegalDocument, Order, Room, SharedCost, user_company
 
 
 @login_required
@@ -63,15 +64,44 @@ def _legal_docs(user):
 
 @login_required
 def legal_list(request):
-    docs = _legal_docs(request.user)
+    docs = _legal_docs(request.user).exclude(category=LegalDocument.Category.FLOOR_PLAN)
     cat = request.GET.get("kategoria")
+    if cat == LegalDocument.Category.FLOOR_PLAN:
+        return redirect("floor_plan")
     if cat:
         docs = docs.filter(category=cat)
-    return render(request, "core/legal_list.html", {"docs": docs, "categories": LegalDocument.Category.choices,
+    categories = [c for c in LegalDocument.Category.choices if c[0] != LegalDocument.Category.FLOOR_PLAN]
+    return render(request, "core/legal_list.html", {"docs": docs, "categories": categories, "tab": "docs",
                                                     "current": cat, "today": datetime.date.today()})
 
 
+def _floor_plans(user):
+    """Helyiségbeosztás / alaprajz változatok, a legújabb elöl (kelte, majd feltöltés szerint)."""
+    return _legal_docs(user).filter(category=LegalDocument.Category.FLOOR_PLAN).order_by(
+        "-document_date", "-uploaded_at")
+
+
 @login_required
+def floor_plan(request):
+    plans = list(_floor_plans(request.user))
+    latest = plans[0] if plans else None
+    is_pdf = bool(latest and latest.file.name.lower().endswith(".pdf"))
+    rooms = Room.objects.select_related("company")
+    return render(request, "core/floor_plan.html", {
+        "latest": latest, "older": plans[1:], "is_pdf": is_pdf, "rooms": rooms, "tab": "floor_plan",
+        "total": sum(r.area_m2 for r in rooms)})
+
+
+@login_required
+def floor_plan_latest(request):
+    latest = _floor_plans(request.user).first()
+    if not latest:
+        raise Http404
+    return redirect("legal_file", pk=latest.pk)
+
+
+@login_required
+@xframe_options_sameorigin
 def legal_file(request, pk):
     doc = get_object_or_404(_legal_docs(request.user), pk=pk)
     try:

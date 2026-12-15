@@ -1,5 +1,6 @@
 {% extends "core/base.html" %}{% block content %}
 <h1>Jogi mappa</h1>
+{% include "core/_legal_tabs.html" %}
 <p class="muted">Szerződések, engedélyek, tervdokumentációk. A fájlok csak bejelentkezve nyithatók meg.
 <a href="/admin/core/legaldocument/add/">+ Új dokumentum feltöltése</a></p>
 <p><a href="{% url 'legal_list' %}">{% if not current %}<strong>Mind</strong>{% else %}Mind{% endif %}</a>

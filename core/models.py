@@ -200,7 +200,7 @@ class Room(models.Model):
     company = models.ForeignKey(Company, on_delete=models.SET_NULL, null=True, blank=True,
                                 verbose_name="használó cég", help_text="üres = közös")
     shared_production = models.BooleanField("közös gyártótér", default=False,
-                                            help_text="mindkét cég gyárt benne (017, 018, 028)")
+                                            help_text="mindkét cég gyárt benne (017, 018, 028, 030)")
 
     class Meta:
         verbose_name = "helyiség"
@@ -495,6 +495,7 @@ class LegalDocument(models.Model):
         PROPERTY = "property", "ingatlan (tulajdoni lap, bérlet)"
         CORPORATE = "corporate", "cégügyek"
         FOOD_SAFETY = "food_safety", "élelmiszerbiztonság, HACCP"
+        FLOOR_PLAN = "floor_plan", "helyiségbeosztás, alaprajz"
         OTHER = "other", "egyéb"
 
     company = models.ForeignKey(Company, on_delete=models.PROTECT, null=True, blank=True, related_name="legal_documents",

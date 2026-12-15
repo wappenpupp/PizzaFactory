@@ -1,5 +1,5 @@
 """HACCP kiinduló törzsadatok: határértékek, mérési pontok és takarítási-fertőtlenítési terv
-a 2026-12-08-i zónarajz szerint. Csak üres táblát tölt fel, így a felületen
+a 2026-12-08-i zónarajz és a 2026-12-15-i helyiségnevek szerint. Csak üres táblát tölt fel, így a felületen
 végzett módosításokat (törlés, átírás) a telepítő nem írja vissza."""
 
 from decimal import Decimal
@@ -13,16 +13,16 @@ D = Decimal
 
 # (cég: PL/SB/None, helyiség, név, típus, min, max, mérés/nap)
 UNITS = [
-    ("PL", "011", "Hűtőkamra – gombócok, készáru", "chiller", D("0"), D("4"), 2),
-    ("PL", "011", "Fagyasztó – fagyasztott pizza, ravioli", "freezer", None, D("-18"), 2),
-    ("PL", "012", "Hűtő – töltelékek, feltétek", "chiller", D("0"), D("4"), 2),
+    (None, "011", "Hűtőkamra – gombócok, készáru", "chiller", D("0"), D("4"), 2),
+    (None, "011", "Fagyasztóláda – fagyasztott pizza, ravioli", "freezer", None, D("-18"), 2),
+    (None, "012", "Hűtőkamra – tészta érlelés", "chiller", D("0"), D("4"), 2),
     ("SB", "029", "Retarder / hideg kelesztő", "proofer", D("2"), D("8"), 2),
     ("SB", "015", "Hűtő – vaj, tej, krémek, töltelékek", "chiller", D("0"), D("5"), 2),
-    (None, "028", "Közös konyha hűtő – friss tészta, töltelék", "chiller", D("0"), D("4"), 2),
+    (None, "028", "Pizza előkészítő hűtő", "chiller", D("0"), D("4"), 2),
     (None, "020", "Alapanyag hűtő – tejtermék, sajt, hús", "chiller", D("0"), D("4"), 2),
-    (None, "021", "Alapanyag fagyasztó", "freezer", None, D("-18"), 2),
-    (None, "025", "Tojás raktár", "chiller", D("5"), D("15"), 1),
-    (None, "019", "Szárazáru raktárak (019–023)", "dry", None, D("25"), 1),
+    (None, "023", "Alapanyag fagyasztóláda", "freezer", None, D("-18"), 2),
+    (None, None, "Tojás tárolás (alapanyag raktárban)", "chiller", D("5"), D("15"), 1),
+    (None, "019", "Szárazáru raktárak (019, 022, 023)", "dry", None, D("25"), 1),
 ]
 
 # (típus, név, min, max, max perc)
@@ -46,21 +46,21 @@ DET = "élelmiszeripari tisztítószer + fertőtlenítő"
 
 # (cég, helyiség, felület, gyakoriság, módszer)
 TASKS = [
-    # Pizza-Lab
+    # közös tárolás (011, 012), sokkoló (028)
     ("PL", "016", "Kemence külső, sütőlapát, munkaasztal", "daily", "száraz kefe, majd nedves tisztítás; asztal: " + SAN),
     ("PL", "016", "Kemence belső tér, hamu / égéstermék", "weekly", "lehűlés után kefézés, porszívózás"),
-    ("PL", "011", "Hűtőkamra padló, kilincs, polcok eleje", "daily", SAN),
-    ("PL", "011", "Hűtőkamra / fagyasztó teljes takarítás (polcok, falak, tömítés)", "monthly", "kiürítés, " + SAN),
-    ("PL", "012", "Hűtő belső tér, tömítés", "weekly", SAN),
-    ("PL", "012", "Sokkoló belső tér, maghőmérő tüske", "shift", "minden használat után; tüske: alkoholos kendő"),
+    (None, "011", "Hűtőkamra padló, kilincs, polcok eleje", "daily", SAN),
+    (None, "011", "Hűtőkamra / fagyasztóláda teljes takarítás (polcok, falak, tömítés)", "monthly", "kiürítés, " + SAN),
+    (None, "012", "Hűtő belső tér, tömítés", "weekly", SAN),
+    (None, "028", "Sokkoló belső tér, maghőmérő tüske", "shift", "minden használat után; tüske: alkoholos kendő"),
     # Sebaj
     ("SB", "015", "Munkaasztalok, gyúródeszkák, kések, kaparók", "daily", SAN),
     ("SB", "015", "Kemencék külső felülete, sütőlapok, tepsik", "daily", "kefe, nedves tisztítás"),
     ("SB", "015", "Kemencék belső tere, gőzfejlesztő", "weekly", "gyártói utasítás szerint"),
     ("SB", "029", "Kelesztő / retarder belső tér, rácsok", "weekly", SAN),
     ("SB", "029", "Kovász edények, szakajtók, kelesztő kosarak", "daily", "kiszárítás, kefézés; kosarak hetente fagyasztás"),
-    ("SB", "030", "Csomagolóasztal, szeletelőgép", "daily", "szeletelő: szétszedés, " + SAN),
-    ("SB", "030", "Csomagolóanyag-tároló polc", "weekly", "portalanítás"),
+    (None, "030", "Csomagolóasztal, szeletelőgép", "daily", "szeletelő: szétszedés, " + SAN),
+    (None, "030", "Csomagolóanyag-tároló polc", "weekly", "portalanítás"),
     # közös gyártótér
     (None, "017", "Dagasztógépek, osztó-gömbölyítő, asztalok", "daily", "allergénváltáskor is; " + SAN),
     (None, "018", "Dagasztógépek, gombócozó, asztalok, mérlegek", "daily", "allergénváltáskor is; " + SAN),
@@ -70,12 +70,14 @@ TASKS = [
     (None, "017", "Falak, ajtók, lámpák, polcok (017, 018, 028)", "weekly", SAN),
     # közös területek
     (None, "024", "Áruátvevő padló, mérleg, kocsik", "daily", SAN),
-    (None, "019", "Alapanyag raktárak polcai, padló (019–023)", "weekly", "kiürítés soronként, FIFO ellenőrzés"),
+    (None, "019", "Alapanyag raktárak polcai, padló (019, 022, 023)", "weekly", "kiürítés soronként, FIFO ellenőrzés"),
     (None, "020", "Alapanyag hűtő teljes takarítás", "monthly", "kiürítés, " + SAN),
-    (None, "025", "Tojás raktár, tojásmosó (025, 026)", "daily", SAN),
+    (None, "025", "Zöldség előkészítő: asztal, mosogató, vágódeszkák", "daily", SAN),
+    (None, "026", "Hús előkészítő: asztal, eszközök, hűtő (nyers hús után azonnal)", "daily", SAN),
+    (None, "021", "Leveles műhely: laminálógép, munkaasztal", "daily", SAN),
     (None, "013", "Mosogató, mosogatógép, csepegtetők", "daily", "gép: gyártói program + vízkőmentesítés hetente"),
     (None, "033", "Rekeszmosó, rekeszek (032, 033)", "daily", SAN),
-    (None, "027", "Hulladéktároló, edények", "daily", "ürítés, mosás, fertőtlenítés"),
+    (None, None, "Hulladéktároló (épületen kívül, a 028 mögött), edények", "daily", "ürítés, mosás, fertőtlenítés"),
     (None, "010", "Árukiadó / folyosó padló, ajtók", "daily", "felmosás " + DET),
     (None, "005", "Öltözők, mosdók, WC-k (005–008)", "daily", "kézmosó: szappan, papírtörlő, fertőtlenítő pótlása"),
     (None, "009", "Étkező, hűtő, mikró", "daily", DET),
